@@ -88,7 +88,7 @@ Download the package for your system from the
 | Windows 10 and 11, app | `ViceVersa-<version>-windows-app.zip` | Unzip, then open `ViceVersa.exe` |
 | Windows 10 and 11, browser | `ViceVersa-<version>-windows-x64.zip` | Unzip, then open `Start Vice Versa.bat` |
 | macOS | `ViceVersa-<version>-macos.zip` | Unzip, then open `Start Vice Versa.command` |
-| Linux x64 | `ViceVersa-<version>-linux-x64.tar.gz` | Unpack, then run `./SaveGarage --open` |
+| Linux x64 | `ViceVersa-<version>-linux-x64.tar.gz` | Unpack, then run `./ViceVersa --open` |
 
 The Windows packages do not need Python. `SHA256SUMS.txt` lists the checksum of each file.
 

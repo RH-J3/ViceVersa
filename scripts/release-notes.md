@@ -7,6 +7,6 @@ Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage). Unoffici
 | Windows, app | `windows-app.zip` | `ViceVersa.exe` |
 | Windows, browser | `windows-x64.zip` | `Start Vice Versa.bat` |
 | macOS | `macos.zip` | `Start Vice Versa.command` |
-| Linux x64 | `linux-x64.tar.gz` | `./SaveGarage --open` |
+| Linux x64 | `linux-x64.tar.gz` | `./ViceVersa --open` |
 
 New versions are offered inside the app.

@@ -47,14 +47,14 @@ jobs:
         run: bash scripts/package_release.sh
       - name: Start the Linux package
         run: |
-          cd build_out/dist/SaveGarage
-          SAVEGARAGE_NO_BROWSER=1 ./SaveGarage > ../run.log 2>&1 &
+          cd build_out/dist/ViceVersa
+          SAVEGARAGE_NO_BROWSER=1 ./ViceVersa > ../run.log 2>&1 &
           sleep 15
           curl -sf http://127.0.0.1:7283/extras-main.js > /dev/null
           curl -sf http://127.0.0.1:7283/ | grep -q '<title>Vice Versa'
           kill %1 || true
       - name: Update the Linux package
-        run: python3 scripts/live_try.py "$PWD/build_out/dist/SaveGarage/SaveGarage"
+        run: python3 scripts/live_try.py "$PWD/build_out/dist/ViceVersa/ViceVersa"
       - name: Upload the packages
         uses: actions/upload-artifact@v4
         with:

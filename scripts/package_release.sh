@@ -202,16 +202,16 @@ build_json "$MAC/app/build.json" macos "$MAC/app/requirements.txt" "Start Vice V
 zip_dir "$STAGE/mac" ViceVersa "$OUT/ViceVersa-$VERSION-macos.zip"
 
 ./scripts/build_linux.sh >/dev/null
-cat > build_out/dist/SaveGarage/README.txt <<'TXT'
+cat > build_out/dist/ViceVersa/README.txt <<'TXT'
 Vice Versa for Linux
 
-Run ./SaveGarage --open (or ./SaveGarage --help for options). curl must be installed.
+Run ./ViceVersa --open (or ./ViceVersa --help for options). curl must be installed.
 The PS5 protocol uses ports 1004 to 1006, which Linux keeps for root. Allow them while you use Vice Versa:
   sudo sysctl -w net.ipv4.ip_unprivileged_port_start=1004
 and set it back afterwards with ...=1024. Saves and backups are kept in ~/.local/share/SaveGarage.
 TXT
-build_json build_out/dist/SaveGarage/build.json linux
-tar -C build_out/dist -czf "$OUT/ViceVersa-$VERSION-linux-x64.tar.gz" SaveGarage
+build_json build_out/dist/ViceVersa/build.json linux
+tar -C build_out/dist -czf "$OUT/ViceVersa-$VERSION-linux-x64.tar.gz" ViceVersa
 
 (cd "$OUT" && sha256sum ViceVersa-* > SHA256SUMS.txt)
 rm -rf "$STAGE"

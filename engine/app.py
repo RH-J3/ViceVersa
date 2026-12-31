@@ -10409,7 +10409,7 @@ def open_kept():
 
 def say_log(msg):
     try:
-        print('Save Garage: ' + scrub(msg), flush=True)
+        print('Vice Versa: ' + scrub(msg), flush=True)
     except Exception:
         pass
 
@@ -10435,15 +10435,15 @@ def main():
             return
         port = spare_port()
         if port:
-            print('Port %d is taken by a Save Garage that no longer answers, or by another program. This one uses port %d. '
+            print('Port %d is taken by a copy of Vice Versa that no longer answers, or by another program. This one uses port %d. '
                   'Restarting the computer closes the old one.' % (PORT, port), flush=True)
             PORT, url = port, 'http://127.0.0.1:%d' % port
             os.environ['SAVEGARAGE_PORT'] = str(port)
     try:
         DATA.mkdir(parents=True, exist_ok=True)
     except OSError as e:
-        sys.exit('Save Garage can\'t use its data folder %s (%s). If something else has that name, such as a file or a link '
-                 'to a drive that isn\'t there, move it away and start Save Garage again.' % (DATA, e.strerror or e))
+        sys.exit('Vice Versa can\'t use its data folder %s (%s). If something else has that name, such as a file or a link '
+                 'to a drive that isn\'t there, move it away and start Vice Versa again.' % (DATA, e.strerror or e))
     if privports.sudo_owner():
         import signal
         give_back_data()
@@ -10457,6 +10457,7 @@ def main():
     settle_all_swaps()
     keep_limits()
     open_kept()
+    ThreadingHTTPServer.request_queue_size = 128
     srv = ThreadingHTTPServer((BIND, PORT), H)
     SRV['s'] = srv
     try:
@@ -10466,7 +10467,7 @@ def main():
         pass
     import extras_livestart
     extras_livestart.up()
-    print('Save Garage running: ' + url.partition('?')[0], flush=True)
+    print('Vice Versa running: ' + url.partition('?')[0], flush=True)
     threading.Thread(target=start_watch, args=(threading.current_thread(),), name='start-watch', daemon=True).start()
     pagecheck.problems(UI, fresh=True, say=say_log)
     import mmhq
@@ -10492,7 +10493,7 @@ def main():
         cleanup_session_pairings()
         awake_off()
         keep_open()
-        print('Save Garage is restarting', flush=True)
+        print('Vice Versa is restarting', flush=True)
         if extras_live.again():
             os._exit(extras_live.again())
         os.environ['PYINSTALLER_RESET_ENVIRONMENT'] = '1'

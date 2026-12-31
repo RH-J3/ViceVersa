@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the Linux app into build_out/dist/SaveGarage.
+# Builds the Linux app into build_out/dist/ViceVersa.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
@@ -9,7 +9,7 @@ mkdir -p engine/native
 [ -x .venv/bin/python ] || "$PY" -m venv .venv
 .venv/bin/pip install -q -r requirements.txt pyinstaller
 
-.venv/bin/python -m PyInstaller "$ROOT/engine/main.py" --name SaveGarage --onedir --noconfirm --clean \
+.venv/bin/python -m PyInstaller "$ROOT/engine/main.py" --name ViceVersa --onedir --noconfirm --clean \
   --distpath build_out/dist --workpath build_out/work --specpath build_out \
   --paths "$ROOT/engine" \
   --add-data "$ROOT/vendor:vendor" --add-data "$ROOT/ui:ui" --add-data "$ROOT/engine/workers:engine/workers" --add-data "$ROOT/engine/bodysliders.json:." --add-data "$ROOT/engine/npcclothes.json:." \
@@ -20,4 +20,4 @@ mkdir -p engine/native
   --hidden-import tempfile --hidden-import argparse --hidden-import contextlib --hidden-import stat --hidden-import zipfile \
   --hidden-import runpy --hidden-import urllib.parse \
   --collect-all cryptography --collect-all psutil
-echo "Built build_out/dist/SaveGarage"
+echo "Built build_out/dist/ViceVersa"
