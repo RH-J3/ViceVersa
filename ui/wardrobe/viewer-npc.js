@@ -68,6 +68,29 @@ export function faceOf(x, id, had, places) {
   return x.like ? (places ? {...out, ...by} : null) : out;
 }
 const OWN = '/api/extras/ownhair', STYLE = /^[a-z0-9_]{1,96}$/;
+const OURS = {
+  hairlob_fr1_041_straight_l09_non_sm_n: 'long-1',
+  hairlob_fr1_040_straight_l09_non_sm_n: 'long-2',
+  hairdreadlocks_mr1_001_straight_l07_non_sb_m: 'locs-1',
+  hairdreadlocks_mr1_003_straight_l08_non_sb_m: 'locs-2',
+  hairdreadlocks_fr1_034_curly_l05_non_sl_n: 'twists-1',
+  hairdreadlocks_fr1_033_braided_l05_non_sm_n: 'braids-1',
+  hairdreadlocks_mr1_016_straight_l08_non_non_n: 'braids-2',
+  hairdreadlocks_fr1_010_braided_l08_non_non_n: 'braids-3',
+  haircornrows_mr1_010_braided_l04_non_non_n: 'cornrows-1',
+  cm_k25: '',
+  face_4809255d: '',
+  s_f_x_pg_stripclubdancers_00_face10: '',
+  s_f_x_pg_stripclubdancers_00_face11: '',
+  s_f_x_pg_stripclubdancers_00_face2: '',
+  s_f_x_pg_stripclubdancers_00_face3: '',
+  s_f_x_pg_stripclubdancers_00_face4: '',
+  s_f_x_pg_stripclubdancers_00_face5: '',
+  s_f_x_pg_stripclubdancers_00_face6: '',
+  s_f_x_pg_stripclubdancers_00_face7: '',
+  s_f_x_pg_stripclubdancers_00_face8: '',
+  s_f_x_pg_stripclubdancers_00_face9: '',
+};
 export const loadOwn = () => fetch(OWN, {credentials: 'same-origin', signal: AbortSignal.timeout?.(8000)}).then(r => (r.ok ? r.json() : null)).then(x => new Set(x?.cuts || [])).catch(() => new Set());
 export function withMore(index, doc, base, own = null) {
   if (!index || doc?.format !== 'vice-versa-npc/1') return index;
@@ -95,12 +118,13 @@ export function withMore(index, doc, base, own = null) {
       all[id] = {...face, id, ...(x[3] & 4 ? {paint: true} : {}), hair: null, hairs: whole ? [{slot: 'base-hair', src: had[x[1]].hair, only: null, ...full, ...onto(x[1], at)}]
         : [{slot: shop ? 'base-cut' : 'base-hair', src: {web: cut, hd: shop && !mine ? {...cut, url: new URL(`hd/${x[1]}`, base).href} : null}, only: shop && !mine ? null : ['hair'], ...full, ...onto(x[1], at)}, {slot: 'base-face', src: {web: fur, hd: null}, only: FUR, ...onto(x[2], at)}]};
     }
-    for (const [id, n] of Object.entries(own?.size ? doc.cuts?.[who] || {} : {})) {
+    for (const [id, n] of Object.entries(doc.cuts?.[who] || {})) {
       const name = doc.cuts.names[n < 0 ? ~n : n], x = all[id], fur = x?.hairs && had[doc.people[who][id][2]]?.hair?.web;
-      if (!fur || !own.has(name) || !STYLE.test(name)) continue;
+      const real = !!own?.has(name) && STYLE.test(name), ours = !real && (OURS[id] ?? OURS[name]);
+      if (!fur || !(real || ours)) continue;
       const its = /^cs_(.+)_hair/.exec(name)?.[1] || '';
       const {paint, ...rest} = x, at = doc.people[who][id][5] ? id : doc.people[who][id][0], face = x.hairs.find(h => h.slot === 'base-face') || {slot: 'base-face', src: {web: fur, hd: null}, only: FUR, ...onto(doc.people[who][id][2], at)};
-      all[id] = {...rest, ...(n < 0 ? {paint: true} : {}), ownCut: name, hairs: [{slot: 'base-cut', src: {web: {url: `${OWN}/${name}.glb`, size: 0}, hd: null}, only: null, ...onto(form[its] ? its : 'own', at)}, face]};
+      all[id] = {...rest, ...(n < 0 ? {paint: true} : {}), ...(real ? {ownCut: name} : {}), hairs: [{slot: 'base-cut', src: {web: real ? {url: `${OWN}/${name}.glb`, size: 0} : {url: new URL(`./own-hair/${ours}.glb`, import.meta.url).href, size: 0, meshopt: true}, hd: null}, only: null, ...onto(form[its] ? its : 'own', at)}, face]};
     }
     for (const [id, x] of Object.entries(doc.hair?.[who] || {})) {
       if (!all[id] || !Array.isArray(x)) continue;

@@ -32,7 +32,7 @@ not confirmed on every console: use them on a spare save first.
 | Feature | Description | Status |
 | --- | --- | --- |
 | Vice Studio | A 3D showroom for cars, characters and weapons, with day, dusk and night lighting, a parts editor, camera presets, photo mode and picture export up to 4K. | Stable |
-| Car facts and prices | Shop price of every part, performance figures and side by side comparison of any two cars. | Stable |
+| Car facts and prices | Shop price of every part, performance figures and side-by-side comparison of any two cars. | Stable |
 | Car check | Compares edited parts with the parts the game fits to that car before the save is sent. | Stable |
 | Walk your garage | A 3D garage to walk through, with every car of the save in its own paint and parts. Selecting a car opens it in the car editor. For computers. | Stable |
 | My garage | Every vehicle in the save with its value, speed, power and location. Repair, refuel, clean or upgrade all of them at once. | Experimental |

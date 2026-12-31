@@ -130,7 +130,7 @@ StackTheFennec, undercoverboss, VexxdOne, ViolenTech, VvVitekVvV, vyriith, vzfg,
 
 ## Art, fonts and icons
 
-These files are not covered by the GPL. [`ui/art/CREDITS.md`](ui/art/CREDITS.md) lists the sources of the pictures.
+Except where the table says GPL-3.0, these files are not covered by the GPL. [`ui/art/CREDITS.md`](ui/art/CREDITS.md) lists the sources of the pictures.
 
 | What | Source | License |
 | --- | --- | --- |
@@ -138,6 +138,7 @@ These files are not covered by the GPL. [`ui/art/CREDITS.md`](ui/art/CREDITS.md)
 | Weapon and vehicle pictures (`ui/art/weapons`, `ui/art/vehicles`) | [GTA Wiki](https://gta.wiki) | Images of GTA VI, used as fair use |
 | Mission images and some descriptions | [GTABase.com's GTA 6 missions guide](https://www.gtabase.com/gta-6/missions/) | Used with credit |
 | Teleport map (`ui/map`) | GTA VI's map data | Game data © Rockstar Games / Take-Two Interactive |
+| Character hairstyles (`ui/wardrobe/own-hair`) | Vice Versa | GPL-3.0 |
 | Tattoo drawings (`ui/art/tattoo-own`) | Vice Versa, with lettering in Rye and UnifrakturCook | GPL-3.0; fonts SIL OFL 1.1 |
 | [Archivo](https://github.com/Omnibus-Type/Archivo) and [Onest](https://fonts.google.com/specimen/Onest) | Omnibus-Type; the Onest project authors | SIL OFL 1.1 (`ui/fonts`) |
 | [Bebas Neue](https://github.com/dharmatype/Bebas-Neue), [Figtree](https://github.com/erikdkennedy/figtree), [Bungee](https://github.com/djrrb/Bungee), [Oswald](https://github.com/googlefonts/OswaldFont), [Barlow Condensed](https://github.com/jpt/barlow), Alfa Slab One and Bowlby One | Their authors | SIL OFL 1.1 (`ui/fonts/VC-OFL.txt`) |
