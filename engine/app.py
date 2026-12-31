@@ -3264,14 +3264,14 @@ def is_ps5_session():
     return str(plat.get('source') or 'ps5').lower() == 'ps5'
 
 def completion_readers(b, parts=None):
-    import compendium, discovery, challenges, gyms, activities, checklist, tasks, gangs, robberies, fencing, activities2, hoops, vehicles_compendium, socialposts, storyfixes, sidemissions, hideoutwatches, heistprep, shopintros, rangerewards, storyblock, encounters, restock, racetrials, trackraces, stylescans, houserepairs
+    import compendium, discovery, challenges, gyms, activities, checklist, tasks, gangs, robberies, fencing, activities2, hoops, vehicles_compendium, socialposts, storyfixes, sidemissions, hideoutwatches, heistprep, shopintros, rangerewards, storyblock, encounters, waink, restock, racetrials, trackraces, stylescans, houserepairs
     import collectibles2 as collectibles
     readers = [('stunts', lambda: savedit.stunts(savedit.section(b, money.SEC_STAT))), ('compendium', lambda: compendium.read(b)),
                ('discovery', lambda: discovery.read(b)), ('challenges', lambda: challenges.read(b)), ('gyms', lambda: gyms.read(b)),
                ('activities', lambda: activities.read(b)), ('tasks', lambda: tasks.read(b)),
                ('gangs', lambda: gangs.read(b)), ('robberies', lambda: robberies.read(b)), ('fencing', lambda: fencing.read(b)),
                ('activities2', lambda: activities2.read(b)), ('hoops', lambda: hoops.read(b)), ('vehicles', lambda: vehicles_compendium.read(b)),
-               ('collectibles', lambda: collectibles.read(b)), ('missedEvents', lambda: socialposts.read(b)), ('storyFixes', lambda: storyfixes.read(b)),
+               ('collectibles', lambda: collectibles.read(b)), ('waink', lambda: waink.read(b)), ('missedEvents', lambda: socialposts.read(b)), ('storyFixes', lambda: storyfixes.read(b)),
                ('hideoutWatches', lambda: hideoutwatches.read(b)), ('heistPrep', lambda: heistprep.read(b)),
                ('raceTrials', lambda: racetrials.read(b)),
                ('trackRaces', lambda: trackraces.read(b)),

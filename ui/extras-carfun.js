@@ -45,7 +45,7 @@
     ['4dabe7f6', TURRET, '5a9ec131', 'Roof gun', 'Brigade'], ['c94ce5e2', TURRET, '2ea68690', 'Machine gun', 'Rhino Tank'],
     ['07b616d2', TURRET, '2189d250', 'Turret cannon', 'APC'],
     ['42def39b', '9a9019bc', 'a09e15fd', 'Nose gun', 'Valkyrie'], ['d0675fd2', '9a9019bc', '2f03547b', 'Rocket pods', 'Buzzard'],
-    ['f41b5611', 'ae14c0c5', 'a09e15fd', 'Rocket pods', 'Valkyrie'], ['9cb0e25f', 'ae14c0c5', 'd4ae63d9', 'Machine gun', 'Sea Sparrow'],
+    ['f41b5611', 'ae14c0c5', 'a09e15fd', 'Minigun', 'Valkyrie'], ['9cb0e25f', 'ae14c0c5', 'd4ae63d9', 'Machine gun', 'Sea Sparrow'],
     ['c2b52987', 'c057654a', 'd4ae63d9', 'Rockets', 'Sea Sparrow']].map(([part, slot, from, what, car]) => ({part, slot, from, what, car}));
   const GUN = Object.fromEntries(GUNS.map(g => [g.part, g]));
   const NOT_ON = new Set(['Aircraft', 'Watercraft', 'Trains', 'Trailers']);

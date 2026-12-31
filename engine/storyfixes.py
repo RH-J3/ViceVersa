@@ -11,6 +11,7 @@ import heistrestart
 import kirkskunk
 import kylebuddy
 import cellerica
+import yasmanichain
 import socialposts
 
 FEATURE = 'storyFixes'
@@ -124,7 +125,7 @@ def read(b):
                       'makingGainz': None if records is None else f['until'] in records})
     fixes += [f for f in (moseslist.read_fix(s), moseslost.read_fix(s), wymancars.read_fix(s), wymanmissing.read_fix(s),
                           wymanpay.read_fix(s), heistrestart.read_fix(s), kirkskunk.read_fix(s), kylebuddy.read_fix(s),
-                          cellerica.read_fix(s)) if f]
+                          cellerica.read_fix(s), yasmanichain.read_fix(s)) if f]
     return {'feature': FEATURE, 'fixes': fixes, 'risk': 'experimental', 'chapter': list(ch) if ch else None}
 
 def _array_without(t, arr_s, span):
@@ -193,7 +194,8 @@ def apply(b, choice):
             continue
         if val is not True:
             raise fl.FeatureError('bad_request')
-        other = {m.KEY: m for m in (moseslist, moseslost, wymancars, wymanmissing, wymanpay, heistrestart, kirkskunk, kylebuddy, cellerica)}.get(key)
+        other = {m.KEY: m for m in (moseslist, moseslost, wymancars, wymanmissing, wymanpay, heistrestart, kirkskunk, kylebuddy, cellerica,
+                                    yasmanichain)}.get(key)
         if other:
             b, done = other.apply(b)
             first += done

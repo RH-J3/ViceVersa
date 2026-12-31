@@ -341,6 +341,7 @@
     save_card_set_not_offered: 'A ticked card set can’t be put back on the map any more: its cards changed since the page read the save. Reload the page and tick the sets again.',
     save_unknown_card_set: 'A card set in the edit isn’t one Save Garage knows. Reload the page and try again.',
     save_unproven_format: 'This save’s collectibles are in a layout Save Garage doesn’t know, so they are left as they are.',
+    save_waink_first_scan: 'Scan one spot with WAiNK in the game first, then save and come back. The game creates the map’s scan list with the first scan.',
     save_mission_scans: 'Left out for now. These collectibles include the wrecks Wyman’s Classic Car Collection waits for, and the save doesn’t say which ones they are, so marking them all can leave that mission stuck. Offered once the story is complete and all five of Wyman’s cars are collected.',
     save_kenton_missions: 'Left out for now. Kenton’s treasures are only marked once Treasure Hunter - Rivals and Maritime Disputes are done: marked before them, the treasures don’t appear at their wrecks and his missions can get stuck.',
     save_counter_only_required: 'Only the counter can be set for this part in this save. Reload the page and try again.',
@@ -4715,7 +4716,7 @@
                            ...(eqCount(d.equip) ? {equip: JSON.parse(JSON.stringify(d.equip))} : {}),
                            ...(oeCount(d.outfitEditor) ? {outfitEditor: oeEdit(d.outfitEditor)} : {}),
                            ...(globalThis.SGExtras ? globalThis.SGExtras.list(d) : {})});
-  const COMP_PARTS = ['compendium', 'discovery', 'challenges', 'gyms', 'activities', 'robberies', 'fencing', 'activities2', 'hoops', 'vehicles', 'collectibles', 'tasks', 'gangs', 'sidemissions', 'raceTrials', 'trackRaces', 'styleScans'];
+  const COMP_PARTS = ['compendium', 'discovery', 'challenges', 'gyms', 'activities', 'robberies', 'fencing', 'activities2', 'hoops', 'vehicles', 'collectibles', 'tasks', 'gangs', 'sidemissions', 'raceTrials', 'trackRaces', 'styleScans', 'waink'];
   const partCount = c => COMP_PARTS.filter(k => c && c[k]).length;
   function cheatPick(p, C) {
     if (!p) return [false, false];
@@ -4984,6 +4985,12 @@
         ${riskTag('reported')}
         <span class="help">Adds the money boxes BuckMe gets later in the story, so your bank can hold more and shops can spend all of it. Your money stays as it is until you change the amount. The BuckMe app may keep its early look. What the game does when the story adds a box you already have isn’t known yet, so keep a copy of your save.</span></div></details>`;
     };
+    const depositList = x => !x.deposits?.length ? '' : `<details class="mg3-over mg3-deps" data-keep="mg3Deposits" ${S.keep.mg3Deposits ? 'open' : ''}><summary>${ic('chevron-down')}<span>Pending deposits</span><em class="mx-count" data-no-i18n>${nf.format(x.deposits.length)}</em></summary>
+        <div class="mg3-deps-body"><table><thead><tr><th scope="col">From</th><th scope="col">Description</th><th scope="col">Character</th><th scope="col">Amount</th></tr></thead><tbody>${x.deposits.map(p => `<tr>
+          <td>${p.payer ? `<b data-no-i18n>${esc(p.payer)}</b>` : p.own ? '<b>Added by Save Garage</b>' : `<b>Unknown payer</b>${p.payerId ? ` <small data-no-i18n>${esc(p.payerId)}</small>` : ''}`}</td>
+          <td>${p.note ? `<span data-no-i18n>${esc(p.note)}</span>` : p.noteId ? `<small data-no-i18n>${esc(p.noteId)}</small>` : ''}</td>
+          <td data-no-i18n>${p.owner ? p.owner === 'lucia' ? 'Lucia' : 'Jason' : ''}</td><td class="fig" data-no-i18n>$${nf.format(p.amount)}</td></tr>`).join('')}</tbody></table></div>
+        <p class="help">The deposits currently in this save, newest first. A code appears where the name is not known.</p></details>`;
     const card = own => {
       const picked = own.kind === 'bank' && (own.tiers || []).find(t => t.tier === d.money[`${own.inv}:${own.idx}`]?.tier && t.max > own.max);
       const x = picked ? {...own, max: picked.max, maxStacks: Math.max(picked.max, own.maxStacks + picked.max - own.max)} : own;
@@ -5004,7 +5011,7 @@
             attrs: `data-inv="${x.inv}" data-idx="${x.idx}" data-label="${esc(name(x))}"`, extra: quick + `<button class="btn small" data-act="fill" data-to="${lim}" aria-describedby="${hid}">Max</button>`})}</div>
           ${safe}
           <p class="mg3-wait">${ic('check')}<span>Changed. Press Save edits to keep it.</span></p>
-          ${main ? tierOpt(own, key, picked) : ''}${exp ? stacksOpt(x, key, on) : ''}</section>`;
+          ${main ? tierOpt(own, key, picked) : ''}${x.kind === 'pending' ? depositList(x) : ''}${exp ? stacksOpt(x, key, on) : ''}</section>`;
     };
     const early = () => {
       const e = s.buckMeEarly, on = (e?.tiers || []).find(t => t.tier === d.buckMeEarly);
@@ -14887,8 +14894,9 @@
   const gaParkPlace = p => gaPropName(p) ? `This car goes to the outside parking of ${gaPropName(p)}.`
     : p?.kind === 'safehouse' ? `This car goes to the outside parking of a story safehouse (property ${p?.id || ''}).`
     : `This car goes to the outside parking of ${gaPropText(p)}.`;
-  const GA_PARK_WARN = ['ScooterBrothers can’t deliver cars from there, and they may not show up.', 'Free a spot inside a garage (or use Replace) to keep it callable.'];
-  const gaParkWords = p => `<span>${esc(gaParkPlace(p))}</span> <span>${esc(GA_PARK_WARN[0])}</span> <span>${esc(GA_PARK_WARN[1])}</span>`;
+  const GA_PARK_WARN = ['ScooterBrothers can’t deliver cars from there, and they may not show up.', 'Free a spot inside a garage (or use Replace) to keep it callable.',
+    'The game has frozen for some players after they called a registered car from a parking spot.'];
+  const gaParkWords = p => `<span>${esc(gaParkPlace(p))}</span> <span>${esc(GA_PARK_WARN[0])}</span> <span>${esc(GA_PARK_WARN[1])}</span> <span>${esc(GA_PARK_WARN[2])}</span>`;
   const gaParkWarn = (p, box = true) => box ? `<div class="w3e-note is-warn vsh-park ga-park-warn" id="ga-park-warn">${ic('sign-caution')}<p>${gaParkWords(p)}</p></div>`
     : `<p class="note warn ga-call-note ga-park-note">${gaParkWords(p)}</p>`;
   const GA_EXP_KEY = 'sg-garage-experimental';
@@ -15433,7 +15441,7 @@
       ? `<div class="w3e-note is-warn vsh-park vsh-model">${ic('sign-caution')}<div><p>${esc(T('This code is a different model from the car it replaces.'))}</p>
           <p><span data-no-i18n>${esc(title)}</span> ${esc(T('replaces'))} <span data-no-i18n>${esc(repl.label)}</span>. <span>${esc(T('The spot will hold the code’s model, not the one there now.'))}</span></p></div></div>`
       : '';
-    const park = vshParking(VSH.target) ? `<div class="w3e-note is-warn vsh-park">${ic('sign-caution')}<p>${esc(T('On a PS5, cars put in a parking spot never showed in the phone’s vehicle app, so you may not be able to call this one. A garage spot, or a car to replace, avoids that.'))}</p></div>` : '';
+    const park = vshParking(VSH.target) ? `<div class="w3e-note is-warn vsh-park">${ic('sign-caution')}<p>${esc(T('On a PS5, cars put in a parking spot never showed in the phone’s vehicle app, so you may not be able to call this one. A garage spot, or a car to replace, avoids that.'))} <span>${esc(T(GA_PARK_WARN[2]))}</span></p></div>` : '';
     return `<div class="vsh-card">${head}
       <div class="vsh-opts">${target}${plateIn}<div class="ga-sel vsh-name" role="group" aria-label="${esc(T('Name in the phone app'))}"><span>Name in the phone app</span><span class="vsh-name-row">${nameSel(0)}${nameSel(1)}</span></div></div>
       ${mismatch}${notes}${park}<div class="w3e-save${tr?.refused || pl?.error ? ' is-bad' : ''}"><div class="w3e-save-txt" role="status" aria-live="polite">${verdict}</div></div>
@@ -17325,6 +17333,12 @@
         </select></label></div>
       <p class="ga-mod-note">The game registers each car in a garage to Jason, to Lucia or to both. Not tested on a PS5: what the game does when this is changed isn’t known yet.</p>${gaOwnerTracker(file, v, sid)}</div>`;
   }
+  function gaParkedCtl(file, v) {
+    if (!/:ambient:/.test(v?.spotId || '')) return '';
+    const o = gaPlan(file).firstFree(false);
+    return `<div class="ga-mod-sec ga-parked-sec"><div class="ga-mod-sec-head"><span class="ga-mod-sec-title">On a parking spot</span></div>
+      <div class="w3e-note is-warn ga-parked-warn">${ic('sign-caution')}<p><span>This car is parked outside, not inside a garage.</span> <span>${esc(GA_PARK_WARN[2])}</span> <span>Before you register or call it, drive it into a garage in the game.</span>${o ? ` <span>Free now:</span> ${gaPropIn(o.garage.prop)} · <span>${esc(`Spot ${o.index + 1}`)}</span>` : ''}</p></div></div>`;
+  }
   function gaOwnerTracker(file, v, sid) {
     if (!v?.trackerKind || !v.key) return '';
     const head = 'Registering a car doesn’t take its tracker out.';
@@ -17345,6 +17359,8 @@
     if (condHtml) secs.push(condHtml);
     const protection = gaBulletproofCtl(file, v);
     if (protection) secs.push(protection);
+    const parkedHtml = gaParkedCtl(file, v);
+    if (parkedHtml) secs.push(parkedHtml);
     const ownerHtml = gaOwnerCtl(file, v);
     if (ownerHtml) secs.push(ownerHtml);
     const sirenHtml = gaSirenCtl(file, v);
@@ -21341,15 +21357,15 @@
     put('lr', LAMP.slice(1), '46439b70 24de9186 174ff8a9 758f0146 ee04746f 33003d0a aced1616 9ee476b4 3da95474 85d43c26 50bee929 6d956233 c92ebbd3');
     const NEON = 'ffffff 1846ff ff2d95 22ff44 00e5ff ffc21a 7dffc0 ff7a00 a020ff ff1a1a ffee00'.split(' ');
     for (const [z, words] of [['front', '2a18a730 43ab09b5 785f13e4 d5457b3f c2ae7761 ab153b59 febad218 c93e3450 3526364f 4b582ef5 eab7c4e7'],
-      ['side', '469fdd01 7ea2cfd7 e811a2df 7de955b9 0e175337 7da1fd65 c95f128b 0e648f6f 924557af 7f011fa7 677c080c'],
-      ['back', '36ab438a e33799d5 6ca7e944 175266e7 d680a1a0 a1b65bc9 592e305f 81764a1e 2ec0e71f 3ff528df adf26b77']])
+      ['side', '469fdd01 7de955b9 7ea2cfd7 e811a2df 0e175337 7da1fd65 c95f128b 0e648f6f 924557af 7f011fa7 677c080c'],
+      ['back', '6ca7e944 175266e7 36ab438a e33799d5 d680a1a0 a1b65bc9 592e305f 81764a1e 2ec0e71f 3ff528df adf26b77']])
       words.split(' ').forEach((h, i) => { neon[num(h)] = [z, ST_NEON_ORDER[i], NEON[i]]; });
     for (const x of ('9c56c109: b17667d3:5,20,50 20b53b47:5,20,70 7db06b78:5,40,70 3ae2afec:5,50,70 65f5e3d7:5,20,20 616a4f6a:5,30,30 2cf4cafc:5,40,40 1b1b682d:5,50,50 eecb8eec:5,60, '
       + 'ca30c7b9:5,70,70 d8194106:20,70,90 77551085:Cyan 9bd02262:Blue 72fb3f1d:Green 47183f59:Orange 6180a605:Pink 9df037c6:Purple 0b3d1d5a:Red 05778032:Yellow').split(' ')) {
       const [w, v] = x.split(':'), [a, b, c] = v.split(',');
       kit[num(w)] = HUE[v] ? [HUE[v], HUE[v], HUE[v], v] : !v ? ['', '', '', 'No tint'] : [SHADE[a], SHADE[b], SHADE[c] || '', `Windscreen ${a}%, front ${b}%, rear ${c ? c + '%' : 'none'}`];
     }
-    const bulb = {}, fit = {}, BULB = 'Warm Halogen bulbs:ffc57a,Halogen bulbs:ffd9a3,White Halogen bulbs:fff0dc,White LEDs:ffffff,Cool White LEDs:d6e6ff,Blue LEDs:1846ff,Hot Pink LEDs:ff2d95,Green LEDs:22ff44,Cyan LEDs:00e5ff,Gold LEDs:ffc21a,Mint LEDs:7dffc0,Orange LEDs:ff7a00,Purple LEDs:a020ff,Red LEDs:ff1a1a,Yellow LEDs:ffee00'.split(',').map(x => x.split(':'));
+    const bulb = {}, fit = {}, BULB = 'Warm Halogen bulbs:ffc57a,Halogen bulbs:ffd9a3,White Halogen bulbs:fff0dc,White LEDs:ffffff,Cool White LEDs:d6e6ff,Blue LEDs:1846ff,Cyan LEDs:00e5ff,Gold LEDs:ffc21a,Green LEDs:22ff44,Mint LEDs:7dffc0,Orange LEDs:ff7a00,Hot Pink LEDs:ff2d95,Purple LEDs:a020ff,Red LEDs:ff1a1a,Yellow LEDs:ffee00'.split(',').map(x => x.split(':'));
     for (const [first, words, cars] of [
       [[1, 2, 14, 0, 3, 45, 3], '056465f6 4d3b95be 1c3a23d8 acfaa807 330f127e b7edbe6b 49275060 5272e097 199b2c24 7e8bbc28 9eeca83e e507fe49 e9217720 9cce7afb 54132d00',
         '00e83c170443b4f4067bc037070da0560b6cd7a41004eda41044926f16c43d151742010223ca25f22a0830602b7f9de32bd3b84633f2dea536f2d2cf3adb97583dee5eda457926d1462fe2774c3fff494dc079d74e39379650a8bee252db01e056d4297157a536c662d848c463171d466f946279734c5e50737daec27836ce2f898eccea98f65a5ea6a7128aab092c04ac33179cb802dd46b9ab1496bb6b404fbb78956ac189e231cf37bcc3d2389392d757d97dd7c7b446e2234987e3788bb1e43c11e5e5b3aca1ea6a047ff8c2e0e7fd128dfdfe6d9e0be5ba6858d80f4a44'],
@@ -21367,7 +21383,15 @@
     }
     return {tint, neon, kit, bulb, fit};
   })();
-  const stGame = () => (MMHQ.game?.tint ? MMHQ.game : ST_BASIC);
+  let stLampSrc = null;
+  const stGame = () => {
+    const G = MMHQ.game?.tint ? MMHQ.game : ST_BASIC;
+    if (G !== ST_BASIC && stLampSrc !== G) {
+      stLampSrc = G;
+      for (const l of ['neon', 'bulb']) for (const [w, x] of Object.entries(G[l] || {})) { const b = ST_BASIC[l][w]; if (b && Array.isArray(x)) { x[1] = b[1]; x[2] = b[2]; } }
+    }
+    return G;
+  };
   let stPtBasic = null;
   const stWords8 = t => (t.match(/.{8}/g) || []).map(h => parseInt(h, 16) >>> 0);
   function stPt() {
@@ -24838,7 +24862,7 @@
   function compExpOn(file) {
     if (!(file in S.compExp)) S.compExp[file] = !!compExpKept()[file];
     const c = S.drafts[file]?.completion;
-    return S.compExp[file] || !!S.stuntTick?.[file]?.size || !!(c?.sidemissions?.experimental || c?.gangs?.experimental || c?.encounters?.experimental || c?.restock?.experimental || c?.activities2?.experimental
+    return S.compExp[file] || !!S.stuntTick?.[file]?.size || !!(c?.sidemissions?.experimental || c?.gangs?.experimental || c?.encounters?.experimental || c?.waink?.experimental || c?.restock?.experimental || c?.activities2?.experimental
       || c?.collectibles?.experimental?.some(x => ['cardsets', 'wymanshells', 'hideoutwatches', 'cardsback', 'magstyleunlock', 'magstylesback', 'kentonback'].includes(x)));
   }
   function compExpSet(file, on) {
@@ -25038,7 +25062,7 @@
         <p class="cp3-sub">${exp ? 'Experiments are on, so this picks them too. Turn off Experimental at the top of this tab to pick only what is tested.'
           : 'Safe means tested on a PS5. Experiments stay off unless you turn on Experimental at the top of this tab.'}</p>
         ${P.data && !P.data.ok && !P.busy ? previewFailureCallout(failed, P.data.detail, d) : ''}
-        <p class="note clamp comp-notes"><span>Each pick marks things found and completed the way the game records them, sets the counters to match, and works the 100% figure out again. Prize money and rewards aren’t given. A trophy or achievement can still unlock in the game for what is now done.</span> <span>Tested on a PS5 with every pick at once: the save loads and plays, and the game’s 100% screen shows every line as written. Gym memberships and map discoveries show in the game’s stats too. The game shows the 100% figure about one point higher than the one worked out here. Not checked yet: gold on each shooting-range course, the stunt icons and the Fleeca - Tequesta vault on the map, and the compendium’s own pages.</span> <span>Experiments marked “Try it” copy what completed saves show: collectible tables marked found in bulk (the underwater and WAiNK scan targets, the unnamed ones, Kenton’s sets) and counters set with no tasks or operations behind them (optional tasks, gang operations). They make the checklist read 100% but play nothing: no rewards, items or unlocks come with them.</span> <span>The underwater and WAiNK scan targets are left out until the story is complete, and the unnamed collectibles (cocaine flamingos and playlists) until all five of Wyman’s cars are collected too: among the unnamed ones are the wrecks Wyman’s Classic Car Collection waits for, and marking those found leaves that mission stuck.</span> <span>The game records each underwater and WAiNK scan (such as billboards and utility markings) on the map as you play. Save Garage can’t set that per scan, so those targets can still show as unscanned on the in-game map, and can’t be rescanned once that activity is over.</span><span>Unique Playlists is the same: the game unlocks its tab in the Collections menu only once you scan one of its posters in the game. Save Garage can set the line to done but can’t set that poster scan, so the Unique Playlists tab can stay locked until you scan a poster in the game.</span></p>
+        <p class="note clamp comp-notes"><span>Each pick marks things found and completed the way the game records them, sets the counters to match, and works the 100% figure out again. Prize money and rewards aren’t given. A trophy or achievement can still unlock in the game for what is now done.</span> <span>Tested on a PS5 with every pick at once: the save loads and plays, and the game’s 100% screen shows every line as written. Gym memberships and map discoveries show in the game’s stats too. The game shows the 100% figure about one point higher than the one worked out here. Not checked yet: gold on each shooting-range course, the stunt icons and the Fleeca - Tequesta vault on the map, and the compendium’s own pages.</span> <span>Experiments marked “Try it” copy what completed saves show: collectible tables marked found in bulk (the underwater and WAiNK scan targets, the unnamed ones, Kenton’s sets) and counters set with no tasks or operations behind them (optional tasks, gang operations). They make the checklist read 100% but play nothing: no rewards, items or unlocks come with them.</span> <span>The underwater and WAiNK scan targets are left out until the story is complete, and the unnamed collectibles (cocaine flamingos and playlists) until all five of Wyman’s cars are collected too: among the unnamed ones are the wrecks Wyman’s Classic Car Collection waits for, and marking those found leaves that mission stuck.</span> <span>The game also records each underwater and WAiNK scan on the map. These picks don’t set that, so those places can still appear as not scanned there. To set their map markers as well, mark them first under “WAiNK spots and underwater discoveries one by one”.</span><span>Unique Playlists is the same: the game unlocks its tab in the Collections menu only once you scan one of its posters in the game. Save Garage can set the line to done but can’t set that poster scan, so the Unique Playlists tab can stay locked until you scan a poster in the game.</span></p>
       </div>`;
   }
 
@@ -25199,7 +25223,7 @@
   function chalPicker(s, x, whole, pick) {
     if (!x.challenges?.length) return '';
     const picked = whole ? 0 : x.challenges.filter(c => !c.done && pick.has(c.id)).length;
-    const rows = x.challenges.map(c => spBox('chal-pick', c.id, c.description ? c.title : `Challenge ${c.n}`, !!c.description, !!c.done, !!c.done || whole || pick.has(c.id), !!c.done || whole,
+    const rows = x.challenges.map(c => spBox('chal-pick', c.id, c.description ? `${c.n}. ${c.title}` : `Challenge ${c.n}`, !!c.description, !!c.done, !!c.done || whole || pick.has(c.id), !!c.done || whole,
       c.description ? `<small data-no-i18n>${esc(c.description)}</small>` : '')).join('');
     return spFold('chal-' + x.key, picked, `${whole ? '<p class="note">Will be completed.</p>' : ''}<ul class="sp-list">${rows}</ul>`);
   }
@@ -25378,6 +25402,16 @@
   SF_AFTER.cellericaFee = 'After loading the save: play on for a while or sleep, and wait for Andy’s call. Then pay the fee in the game. Keep the save from before.';
   SF_CREDIT.cellericaFee = 'Experimental: not confirmed in the game yet.';
   SF_EXP.push('cellericaFee');
+  const SF_CHAIN = {stuck: 'This save is stuck: the ring and the necklace are sold, but the Buffalo Skull Chain was lost before its sale.',
+                    held: 'Not stuck: the Buffalo Skull Chain is still in this save. Sell it to Yasmani in the game.',
+                    open: 'Not stuck: Yasmani’s jewelry jobs are still in progress in this save.',
+                    not_reached: 'Yasmani’s jewelry jobs aren’t in this save yet.',
+                    done: 'Not stuck: the Buffalo Skull Chain is sold in this save.'};
+  SF_HELP.yasmaniChain = 'Yasmani buys back three pieces of jewelry. If you lose the Buffalo Skull Chain before the sale, the icon stays on the map with nothing left to sell, and Raul never calls Lucia in Chapter 4.';
+  SF_WHAT.yasmaniChain = 'What it changes: the chain’s sale and Yasmani’s list are marked as finished, the way the game does it. No money is added, and nothing else changes.';
+  SF_AFTER.yasmaniChain = 'After loading the save: Yasmani’s icon should be gone. Keep playing or sleep, and wait for Raul’s call. Keep the original save as a backup.';
+  SF_CREDIT.yasmaniChain = 'Experimental: found by Saintrickyy and confirmed on one PS5.';
+  SF_EXP.push('yasmaniChain');
   function storyFixes(s) {
     const C = S.comp[s.file].storyFixes;
     if (!C) return '<p class="note">This part of the save can’t be read yet.</p>';
@@ -25387,7 +25421,7 @@
       const picked = !!d[f.key], can = !!f.canFix, wyman = f.key === 'wymanCars';
       const cars = (l, names) => names?.length ? `<span class="note"><span>${l}</span> <span>${esc(names.join(', '))}</span></span>` : '';
       let body = wyman && can ? cars('Sold or registered:', f.gone) + cars('Still in the yard:', f.inYard) : f.key === 'wymanMissing' && can ? `<span class="note">${esc(SF_WYMAN_MISSING.stuck)}</span>` + cars('Missing:', f.missing) : f.key === 'wymanPay' && can ? `<span class="note">${esc(SF_WYMAN_PAY.stuck)}</span>` + cars('Not paid:', f.missing) : f.state === 'no_sign' && !can ? cp3Problem(esc('This save doesn’t show the known sign of this bug, so the fix isn’t offered.'), esc('The call may still come: play as Lucia for a few minutes.'))
-        : `<span class="${can ? 'note' : 'why'}">${esc(({mosesList: SF_MOSES, mosesLostCar: SF_LOST, wymanCars: SF_WYMAN, wymanMissing: SF_WYMAN_MISSING, wymanPay: SF_WYMAN_PAY, heistRestart: SF_HEIST, kirkSkunk: SF_KIRK, kyleBuddy: SF_KYLE, cellericaFee: SF_CELLERICA}[f.key] || {})[f.state] || SF_STATE[f.state] || SF_STATE.unknown)}</span>`;
+        : `<span class="${can ? 'note' : 'why'}">${esc(({mosesList: SF_MOSES, mosesLostCar: SF_LOST, wymanCars: SF_WYMAN, wymanMissing: SF_WYMAN_MISSING, wymanPay: SF_WYMAN_PAY, heistRestart: SF_HEIST, kirkSkunk: SF_KIRK, kyleBuddy: SF_KYLE, cellericaFee: SF_CELLERICA, yasmaniChain: SF_CHAIN}[f.key] || {})[f.state] || SF_STATE[f.state] || SF_STATE.unknown)}</span>`;
       if (can && SF_EXP.includes(f.key) && !compExpOn(s.file) && !picked) body += cp3Problem(esc('This is an experiment, and experiments are off.'), esc('Turn on Experimental at the top of this tab.')) + compExpBtn();
       else if (can) body += (f.photoShoot === false ? `<span class="note">Photo/Shoot isn’t done in this save yet. Raul should call after it and after Abe’s fee is paid, so finish those first if you can.</span>` : '')
         + `<label class="toggle"><input type="checkbox" role="switch" data-act="sf-pick" data-fix="${esc(f.key)}" ${picked ? 'checked' : ''}><span class="track" aria-hidden="true"></span> ${wyman ? 'Put them back' : 'Fix this'}</label>`
@@ -25735,6 +25769,27 @@
   const cp3Fold = (key, open, title, state, body, picked) => `<details class="more-opts cp3-fold${picked ? ' is-picked' : ''}" data-keep="${key}" ${open ? 'open' : ''}>
       <summary><span class="cp3-sum-t">${title}</span>${picked ? '<span class="cp3-sum-s is-picked">Picked. Save edits to apply it.</span>' : state ? `<span class="cp3-sum-s">${state}</span>` : ''}</summary>
       <div class="cp3-fold-body">${body}</div></details>`;
+
+  function wainkSpots(s) {
+    const C = S.comp[s.file].waink;
+    if (!C) return '<p class="note">This part of the save can’t be read yet.</p>';
+    const exp = compExpOn(s.file), picked = new Set(draftOf(s.file).completion.waink?.spots || []);
+    const waits = C.waitingFor === 'story' ? 'Available once the story is complete. Until then, a mission may still need a scan.'
+      : C.waitingFor === 'first_scan' ? ERR.save_waink_first_scan : '';
+    const row = x => `<label class="opt-row"><input type="checkbox" data-act="waink-pick" data-spot="${esc(x.id)}" ${picked.has(x.id) ? 'checked' : ''} ${exp && !waits ? '' : 'disabled'}><span class="opt-text">${x.name ? `<span data-no-i18n>${esc(x.n ? `${x.n}. ${x.name}` : x.name)}</span>` : `<span>${esc(`Unnamed, scan ${+x.id}`)}</span>`}</span></label>`;
+    const group = k => {
+      const todo = k.spots.filter(x => x.state === 'todo'), key = 'waink-' + k.key;
+      const open = S.keep[key] ?? todo.some(x => picked.has(x.id));
+      return `<div class="field"><div class="name"><span>${esc(k.label)}</span><span class="help">${esc(`${k.found} of ${k.spots.length} found`)}</span></div>
+        <div class="inputs">${todo.length ? `<details class="cp3-details" data-keep="${key}" ${open ? 'open' : ''}><summary>${esc(`${todo.length} left to find`)}</summary>${todo.map(row).join('')}</details>` : `<span class="note">${esc('All found')}</span>`}</div></div>`;
+    };
+    return `<div class="group"><div class="section-head"><h3>WAiNK spots and underwater discoveries one by one</h3>${riskTag('experimental')}
+        <p><span>Marks the selected places as found: the scan, its map marker and its line of the 100% checklist.</span> <span>On an Xbox, the markers of places marked this way were still on the map after saving in the game. Not tested on a PS5. Keep a backup of your save.</span></p></div>
+        ${waits ? `<p class="note">${esc(waits)}</p>` : ''}
+        <div class="fields">${C.kinds.map(group).join('')}</div>
+        <p class="help">Billboards and No Flusher tags have no map marker. Not listed: six wrecks that Kenton’s missions need, and five tags in Washington Beach whose numbers are not known.</p></div>`;
+  }
+
   const COMP_EXP_LINE = 'Adds the experiments to Complete everything and the checklist (Bret’s decks, book swaps, magazine styles, cocaine flamingos), and turns on the ones under Experiments further down. Not fully tested on a PS5 yet: keep a copy of your save.';
   function compExpBar(file) {
     const on = compExpOn(file);
@@ -25759,12 +25814,13 @@
     const rr = C.rangeRewards, rrPick = !!d.rangeRewards?.give;
     const sbC = C.storyBlock, sbOk = sbStuck(sbC).some(m => m.canFix), sbPick = !!d.storyBlock?.missions?.length;
     const stLeft = C.stunts ? stuntTicksLeft(s.file) : 0, stPick = !!S.stuntTick[s.file]?.size, stAgain = !!C.again?.stuntTicks;
+    const wk = C.waink, wkPick = !!d.waink?.spots?.length, wkLeft = (wk?.kinds || []).reduce((n, k) => n + k.spots.filter(x => x.state === 'todo').length, 0);
     const ec = C.encounters, ecOk = ecResettable(ec).length, ecPick = !!d.encounters?.families?.length;
     return `<section class="cp3-exp" aria-labelledby="cp3-exp-h">
         <div class="cp3-exp-head"><h3 id="cp3-exp-h">Experiments</h3>${expMark()}</div>
         <p class="cp3-risk">${sign('caution')}<span>Not fully tested on a PS5 yet. They may do nothing in the game, or need a fix later. Keep a copy of your save.</span></p>
         ${exp ? '' : `<div class="row cp3-exp-off"><span class="note">${esc(T('Turn on Experimental at the top of this tab.'))}</span>${compExpBtn()}</div>`}
-        <p class="note clamp comp-notes"><span>Experiments marked “Try it” copy what completed saves show: collectible tables marked found in bulk (the underwater and WAiNK scan targets, the unnamed ones, Kenton’s sets) and counters set with no tasks or operations behind them (optional tasks, gang operations). They make the checklist read 100% but play nothing: no rewards, items or unlocks come with them.</span> <span>The underwater and WAiNK scan targets are left out until the story is complete, and the unnamed ones until all five of Wyman’s cars are collected too: among the unnamed ones are the wrecks Wyman’s Classic Car Collection waits for, and marking those scanned leaves that mission stuck.</span> <span>The game records each underwater and WAiNK scan (such as billboards and utility markings) on the map as you play. Save Garage can’t set that per scan, so those targets can still show as unscanned on the in-game map, and can’t be rescanned once that activity is over.</span><span>Unique Playlists is the same: the game unlocks its tab in the Collections menu only once you scan one of its posters in the game. Save Garage can set the line to done but can’t set that poster scan, so the Unique Playlists tab can stay locked until you scan a poster in the game.</span></p>
+        <p class="note clamp comp-notes"><span>Experiments marked “Try it” copy what completed saves show: collectible tables marked found in bulk (the underwater and WAiNK scan targets, the unnamed ones, Kenton’s sets) and counters set with no tasks or operations behind them (optional tasks, gang operations). They make the checklist read 100% but play nothing: no rewards, items or unlocks come with them.</span> <span>The underwater and WAiNK scan targets are left out until the story is complete, and the unnamed ones until all five of Wyman’s cars are collected too: among the unnamed ones are the wrecks Wyman’s Classic Car Collection waits for, and marking those scanned leaves that mission stuck.</span> <span>The game also records each underwater and WAiNK scan on the map. These picks don’t set that, so those places can still appear as not scanned there. To set their map markers as well, mark them first under “WAiNK spots and underwater discoveries one by one”.</span><span>Unique Playlists is the same: the game unlocks its tab in the Collections menu only once you scan one of its posters in the game. Save Garage can set the line to done but can’t set that poster scan, so the Unique Playlists tab can stay locked until you scan a poster in the game.</span></p>
         <div class="cp3-folds">
         ${sm ? cp3Fold('compTasks', S.keep.compTasks || d.sidemissions, 'Record optional tasks', exp ? `${nf.format(sm.count?.offered || 0)} on offer now` : 'Only with Experimental on', optionalTasks(s), !!d.sidemissions) : ''}
         ${g ? cp3Fold('compGangs', S.keep.compGangs || d.gangs?.clear_found, 'Clear gang operations already found', exp ? (gOk === 1 ? '1 can be cleared' : `${nf.format(gOk)} can be cleared`) : 'Only with Experimental on', gangClear(s), !!d.gangs?.clear_found?.length) : ''}
@@ -25778,6 +25834,7 @@
         ${rr ? cp3Fold('compRangeRewards', S.keep.compRangeRewards ?? (rrPick || !!rr.canGive), 'Shooting range rewards', rr.problem ? '' : !rr.missing ? 'All given' : exp ? `${nf.format(rr.missing)} not given yet` : 'Only with Experimental on', rangeRewards(s), rrPick) : ''}
         ${C.stunts ? cp3Fold('compStuntTicks', S.keep.compStuntTicks ?? (stPick || stAgain), 'Stunt challenges on the map', !stLeft ? 'All ticked' : stAgain ? 'A repair is offered for this save' : exp ? `${nf.format(stLeft)} not ticked yet` : 'Only with Experimental on', stuntTicks(s), stPick) : ''}
         ${ec ? cp3Fold('compEncounters', S.keep.compEncounters ?? ecPick, 'Street encounters', ec.problem ? '' : !ecOk ? 'Nothing to reset in this save' : !exp ? 'Only with Experimental on' : ecOk === 1 ? '1 can be reset' : `${nf.format(ecOk)} can be reset`, encounterReset(s), ecPick) : ''}
+        ${wk ? cp3Fold('compWaink', S.keep.compWaink ?? wkPick, 'WAiNK spots and underwater discoveries one by one', !wkLeft ? 'All found' : wk.waitingFor ? 'Not available in this save yet' : exp ? `${nf.format(wkLeft)} not found yet` : 'Only with Experimental on', wainkSpots(s), wkPick) : ''}
         ${C.restock ? cp3Fold('compRestock', S.keep.compRestock ?? !!d.restock, 'Fill robbed places again', C.restock.problem ? '' : !C.restock.recent ? 'Nothing to fill in this save.' : !exp ? 'Only with Experimental on' : `${nf.format(C.restock.recent)} can be filled`, restockPlaces(s), !!d.restock) : ''}
         </div></section>`;
   }
@@ -27430,7 +27487,7 @@
     money: 'Add money in the Money tab, send the save back, then spend it in the game.',
     hundred: 'This needs the whole game completed, including the story and lines that can’t be set here.',
     platinum: 'The PS5 awards this once every other trophy is earned, so there is nothing in the save to set.',
-    waink: 'This trophy can’t be set here, but single spots can be marked as found under Experiments on the 100% page.',
+    waink: 'Save Garage can’t edit the trophies themselves. Single spots can be marked as found under Experiments on the Completion tab.',
     gangs: 'A gang clear is written in several places and hands out its own rewards, so it isn’t safe to set here.',
     mirror: 'This follows your Criminal Profile and appears to be kept in the save’s copy of the trophy list, which Save Garage doesn’t edit for single trophies.',
     gym: 'The World tab takes Lucia’s strength to level 5 and Jason’s to level 4. Jason’s last level has to come from the gym in the game, because a level 5 written into the save gets stuck.',
@@ -28689,7 +28746,7 @@
     fixInventory: 'Wardrobe and gear', storyHair: 'Wardrobe and gear', tattoos: 'Wardrobe and gear', barber: 'Barber', charLooks: 'Character looks', lookPiercings: 'Character looks', npcDress: 'Outfit editor', npcWear: 'Wardrobe and gear', wearOutfit: 'Wardrobe and gear', mmChar: 'Wardrobe and gear', fixVariants: 'Weapon variants', giveTools: 'Give tools early', buckMeEarly: 'Money', consumables: 'Consumables',
     missingAmmo: 'Ammo', ammo: 'Ammo', money: 'Money', stats: 'Stats', raw: 'Save data', outfits: 'Saved outfits', trunkOutfits: 'Saved outfits', outfitDraw: 'Saved outfits',
     outfitEditor: 'Outfit editor', equip: 'Equip item by hash', 'completion.missedEvents': 'Missed events', 'completion.raceTrials': 'Race trials', 'completion.trackRaces': 'Races won at a track', 'completion.styleScans': 'Magazine and poster scans',
-    'completion.storyFixes': 'Story fixes', 'completion.hideoutWatches': 'Hideout watch repair', 'completion.heistPrep': 'Heist prep', 'completion.shopIntros': 'Mod shop intros', 'completion.rangeRewards': 'Shooting range rewards', 'completion.storyBlock': 'Stuck story missions', 'completion.encounters': 'Street encounters', 'completion.restock': 'Fill robbed places again', 'world.radio': 'Radio tracks', 'world.contacts': 'Phone contacts', 'world.news': 'News articles', 'world.season': 'Season and colours', 'completion.cheats': 'Cheats', 'completion.sidemissions': 'Record optional tasks', 'world.teleport': 'Teleport', 'world.builder': 'Map builder', 'world.fog': 'Map',
+    'completion.storyFixes': 'Story fixes', 'completion.hideoutWatches': 'Hideout watch repair', 'completion.heistPrep': 'Heist prep', 'completion.shopIntros': 'Mod shop intros', 'completion.rangeRewards': 'Shooting range rewards', 'completion.storyBlock': 'Stuck story missions', 'completion.encounters': 'Street encounters', 'completion.waink': 'WAiNK spots and underwater discoveries one by one', 'completion.restock': 'Fill robbed places again', 'world.radio': 'Radio tracks', 'world.contacts': 'Phone contacts', 'world.news': 'News articles', 'world.season': 'Season and colours', 'completion.cheats': 'Cheats', 'completion.sidemissions': 'Record optional tasks', 'world.teleport': 'Teleport', 'world.builder': 'Map builder', 'world.fog': 'Map',
     'world.levels': 'Strength, cardio and focus', 'world.growth': 'Health, stamina, melee and focus bars', 'world.needs': 'No hunger, tiredness or fitness loss', 'world.relHold': 'Hold at 4 of 4'};
   function badRequestMessage(part, field) {
     const p = String(part);
@@ -30499,6 +30556,7 @@
       ...(cp.shopIntros?.mark ? [{label: 'Mod shop intros seen (experimental)', value: S.comp[s.file]?.shopIntros?.seen ?? '', newValue: S.comp[s.file]?.shopIntros?.shops?.length ?? 'all'}] : []),
       ...(cp.rangeRewards?.give ? [{label: 'Shooting range rewards given (experimental)', value: S.comp[s.file]?.rangeRewards?.given ?? '', newValue: S.comp[s.file]?.rangeRewards?.total ?? 'all'}] : []),
       ...(cp.restock ? [{label: 'Robbed places full again (experimental)', value: S.comp[s.file]?.restock?.recent ?? '', newValue: 0}] : []),
+      ...(cp.waink?.spots?.length ? [{label: 'WAiNK spots and underwater discoveries found (experimental)', value: '', newValue: nf.format(cp.waink.spots.length)}] : []),
       ...(cp.encounters?.families || []).flatMap(id => { const f = S.comp[s.file]?.encounters?.families?.find(x => x.id === id), held = (f?.spawns || []).length;
         return [f && !f.never && held ? null : {label: 'Street encounter reset: ' + (f?.name || id) + ' (experimental)', value: f ? f.never : '', newValue: 0},
           held ? {label: 'Street encounter spawn points freed: ' + f.name + ' (experimental)', value: held, newValue: 0} : null]; }),
@@ -30772,6 +30830,7 @@
       compExpSet(S.slot, b.checked);
       if (!b.checked && draftOf(S.slot).completion.sidemissions) { delete draftOf(S.slot).completion.sidemissions; renderPending(); renderCounts(); }
       if (!b.checked && draftOf(S.slot).completion.shopIntros) { delete draftOf(S.slot).completion.shopIntros; renderPending(); renderCounts(); }
+      if (!b.checked && draftOf(S.slot).completion.waink) { delete draftOf(S.slot).completion.waink; renderPending(); renderCounts(); }
       if (!b.checked && draftOf(S.slot).completion.encounters) { delete draftOf(S.slot).completion.encounters; renderPending(); renderCounts(); }
       if (!b.checked && draftOf(S.slot).completion.restock) { delete draftOf(S.slot).completion.restock; renderPending(); renderCounts(); }
       if (!b.checked && draftOf(S.slot).completion.rangeRewards) { delete draftOf(S.slot).completion.rangeRewards; renderPending(); renderCounts(); }
@@ -31532,6 +31591,13 @@
     if (a === 'restock-pick') {
       const d = draftOf(S.slot).completion;
       if (b.checked && compExpOn(S.slot)) d.restock = {experimental: true, all: true}; else delete d.restock;
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      return;
+    }
+    if (a === 'waink-pick') {
+      const d = draftOf(S.slot).completion, id = b.dataset.spot;
+      const spots = (d.waink?.spots || []).filter(x => x !== id).concat(b.checked && compExpOn(S.slot) ? [id] : []);
+      if (spots.length) d.waink = {experimental: true, spots}; else delete d.waink;
       S.mainKey = ''; renderMain(); renderPending(); renderCounts();
       return;
     }

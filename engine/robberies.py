@@ -194,6 +194,7 @@ LOCATIONS = (
     (0xec919f83, 'convenience', 'Xero Food Mart - Tequesta', 'convenience_ds_01_sg10888', ()),
     (0xdfb782a4, 'convenience', 'Xero Food Mart - Waning Sands', None, ()),
     (0x16703b0b, 'convenience', '¡Superprecios! Market', 'convenience_sb_33_sg11200', ()),
+    (0x2ed3e69d, 'convenience', "Sarena's Bargain Store", None, ('inferred',)),
     (0xed282625, 'convenience', 'Sugar Shack', None, ('inferred',)),
     (0xe84c867e, 'liquor', 'Ambrosia Liquors', 'liquor_tw3_06_sg10730', ()),
     (0xc36b9e22, 'liquor', 'Corked Wine Bank', 'liquor_sb_49_sg11220', ()),

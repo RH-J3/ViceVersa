@@ -224,6 +224,32 @@ def _pending_chunks(amount, chunk_size, max_entries=PENDING_MAX_ENTRIES):
 def _is_pending_active(entry):
     return isinstance(entry, dict) and entry.get(K_DELTA, 0) > 0 and entry.get(K_BALANCE) == -1
 
+def _pending_name(h):
+    import hashnames
+    import phonecontacts
+    if h in phonecontacts.CONTACTS:
+        return phonecontacts.CONTACTS[h][0]
+    m = hashnames.lookup(h)
+    return m['text'].lstrip('@') if m else None
+
+def _pending_is_own(entry):
+    uid = entry[K_PENDING_UUID]['$data']
+    return uid[14:15] == '5' and any(uid == str(uuid.uuid5(uuid.NAMESPACE_OID, 'save-garage:pending:%d:%d:%d' % (
+        entry[K_ENTRY], entry[K_DELTA], k))) for k in range(PENDING_MAX_ENTRIES))
+
+def pending_deposits(active):
+    out = []
+    for e in active:
+        try:
+            pid, nid = (int(e[k]['$data'], 16) for k in ('$0xf0e40798', '$0x37f7ebed'))
+            out.append({'entry': e[K_ENTRY], 'owner': {0xc0000002: 'lucia', 0xc0000003: 'jason'}.get(e[K_OWNER]),
+                        'amount': e[K_DELTA], 'payer': _pending_name(pid) if pid else None, 'payerId': '%08x' % pid if pid else None,
+                        'note': _pending_name(nid) if nid else None, 'noteId': '%08x' % nid if nid else None,
+                        'own': not pid and _pending_is_own(e)})
+        except (KeyError, TypeError, ValueError):
+            continue
+    return sorted(out, key=lambda x: -x['entry'])
+
 def _is_pending_placeholder(entry):
     return (isinstance(entry, dict) and entry.get(K_ENTRY, 0) == 0
             and entry.get(K_DELTA, 0) == 0 and entry.get(K_BALANCE, 0) == 0)
@@ -537,6 +563,7 @@ def scan(b):
             for x in items:
                 if x['kind'] == 'pending':
                     x['entries'] = len(active)
+                    x['deposits'] = pending_deposits(active)
     if info['pending_ledger'] is None:
         items[:] = [x for x in items if x['kind'] != 'pending']
     return info

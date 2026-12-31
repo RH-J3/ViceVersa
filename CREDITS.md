@@ -1,8 +1,7 @@
 # Credits
 
 Vice Versa is a modified version of [Save Garage](https://github.com/NotHGM/save-garage), made by
-[NotHGM](https://github.com/NotHGM). Save Garage and Vice Versa build on the work of the projects and people below. The
-app's Credits view lists the same projects and contributors.
+[NotHGM](https://github.com/NotHGM). Save Garage and Vice Versa build on the work of the projects and people below.
 
 **Contents:** [Projects](#projects) · [Services and libraries](#services-and-libraries) ·
 [Vice Versa's additions](#vice-versas-additions) · [Contributors to Save Garage](#contributors-to-save-garage) ·
@@ -53,7 +52,7 @@ app's Credits view lists the same projects and contributors.
 | [nosee-ink](https://github.com/NoseeMods/nosee-ink) by NoseeMods | GPL-3.0 | Names of the tattoo positions on the body. |
 | [GTA 6 Guides](https://gta6guides.cc) | Website | Hair dye colors. |
 | [DriveBay](https://github.com/ImWeeabooTrash/DriveBay) by ImWeeabooTrash | GPL-3.0 | Front, all and rear-wheel drive (`engine/garagedrive.py`, parts of `engine/garage.py` and `ui/app.js`). |
-| [Vice Custom](https://github.com/NexusRisen/Vice-Custom) by NexusRisen | GPL-3.0 | Radio stations (`engine/extras_radio.py`) and vehicle weapon names (`ui/extras-carfun.js`). |
+| [Vice Custom](https://github.com/NexusRisen/Vice-Custom) by NexusRisen | GPL-3.0 | Radio stations (`engine/extras_radio.py`), vehicle weapon names (`ui/extras-carfun.js`), vehicles with Engine Upgrade Stage 4 (`engine/extras_engines.py`) and the story fix for a lost Buffalo Skull Chain (`engine/yasmanichain.py`), found by Saintrickyy. |
 | [gtaboss.gg](https://gtaboss.gg) | Website | Snorkel lists of the mod shops. |
 | [Astra XO](https://github.com/jazzbuzz/astraxo-gta6-save-editor) by JazzBuzz, [Discord](https://discord.gg/vmpcVMerAN) | GPL-3.0 | Race challenge medal codes, the idea of the game modes and part of the vehicle weapon list. |
 | [GTA VI Save Library](https://github.com/whiteshark-1975/gta-vi-save-library) by whiteshark-1975 | GPL-3.0 | A race challenge medal code and the names of the race challenges. |
@@ -65,6 +64,10 @@ app's Credits view lists the same projects and contributors.
 People whose work is part of the additions:
 
 - [theofficialrhett](https://github.com/theofficialrhett): the meaning of the meal, sleep and training timers.
+- [Chockfreak](https://github.com/Chockfreak) and [Data-Spirit](https://github.com/Data-Spirit): names, scan numbers and map markers of the WAiNK spots and underwater discoveries (`engine/waink.py`, GPL-3.0).
+- [vinbranco](https://github.com/vinbranco): names and goals of the 80 challenges (`engine/challengetext.py`) and the list of pending deposits (`engine/money.py`), GPL-3.0.
+- NotLazy: the names of the headlight colors.
+- StarOcean101's GTA VI editor: the item code of the Buffalo Skull Chain.
 - [Nicholas-Ferguson](https://github.com/Nicholas-Ferguson): strength levels for a heavy build.
 - [Pa-robb](https://github.com/Pa-robb): the Firebug Dominator and its pictures.
 - [Paxency](https://github.com/Paxency): the weapon options in Copy to other saves.

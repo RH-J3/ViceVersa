@@ -72,6 +72,8 @@ not confirmed on every console: use them on a spare save first.
 | Game modes | Three presets: Unstoppable, From nothing and Living large. | Experimental |
 | Missable clothes | Reopens the two yard sales and adds the two missable clothing prizes. | Experimental |
 | Encounters | Makes finished street encounters available again. | Experimental |
+| WAiNK spots | Marks single WAiNK spots and underwater discoveries as found, with their map markers. | Experimental |
+| Buffalo Skull Chain fix | Continues the story when the chain was lost before its sale. | Experimental |
 | Compare saves | Shows every value that differs between two saves. | Stable |
 | Check my save | Finds values known to cause problems on a console and offers a fix. | Stable |
 | Use from a Mac | Opens the editor on a paired Mac on the same home network. Off by default. | Experimental |

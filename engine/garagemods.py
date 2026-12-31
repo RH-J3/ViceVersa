@@ -10387,6 +10387,8 @@ GROUP = {wd: g for g, x in GROUPS.items() for wd in words(x)}
 
 import extras_snorkels
 extras_snorkels.apply(MODS, words, NAME)
+import extras_engines
+extras_engines.apply(MODS, NAME)
 
 @functools.lru_cache(maxsize=None)
 def _slots(mh):

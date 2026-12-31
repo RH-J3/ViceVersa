@@ -2,6 +2,7 @@
 import json
 import re
 
+import challengetext
 import cheatdata
 import featurelib as fl
 
@@ -28,16 +29,7 @@ OTHER_SETS = {
     0xe7c89bfd: ('goals', 'Per-save goals with per-character progress'),
     0xd6d53427: ('reward_trackers', 'Per-save cheat unlock trackers (completed separately, with the cheats)'),
 }
-KNOWN = {
-    0x624b005d: ('Speed Kills', 'Kill 3 enemies in under 30 seconds.'),
-    0x9cc2329b: ('Mugging', 'Rob 5 pedestrians.'),
-    0x8244cf1e: ('WAiNK Locations', 'Scan any 4 landmarks, curiosities, or sculptures with WAiNK.'),
-    0xd5dae49d: ('Gym Member', 'Become a member at any gym.'),
-    0xc58c59c7: ('Vehicle Modder', 'Make 5 modifications to your vehicle using a mod shop.'),
-    0xa3649639: ('Basketball Rookie', 'Score a basketball shot at 3 different hoops in a day.'),
-    0x2621d002: ('Alligator Kills', 'Kill 3 wild alligators.'),
-    0x450d7231: ('Vehicle Discovery', 'Examine or discover 6 different vehicles.'),
-}
+KNOWN = challengetext.TEXT
 REWARDS = {
     'combat': ('Speeder 700 GT', 'Bravado Banshee'), 'criminal': ('Maibatsu Sanchez', 'Western Zombie Bobber'),
     'exploration': ('Nagasaki Sea Sparrow', 'Nagasaki Carbon RS'), 'fitness': ('Tuff BMX', "'65 Vapid Dominator"),
