@@ -1,6 +1,7 @@
 // Save Garage - Copyright (C) 2026 NotHGM - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
 export const NAME = 'data';
 export const LANE = 'C';
+const hairFacts = () => import('./hair-facts.js' + new URL(import.meta.url).search).catch(() => null);
 export const FORMAT = 'save-garage-wardrobe/1';
 
 export const CATEGORIES = Object.freeze([
@@ -20,7 +21,7 @@ export const SUBS = Object.freeze([
   ['tops', 'corset', 'Corsets & bustiers', ['bodice']], ['tops', 'armour', 'Armour', ['armor']],
   ['bottoms', 'trousers', 'Trousers', ['pants']], ['bottoms', 'shorts', 'Shorts', ['shorts']], ['bottoms', 'skirt', 'Skirts', ['skirt']],
   ['bottoms', 'leggings', 'Leggings', ['basebottoms']],
-  ['full', 'dress', 'Dresses', ['dress', 'shirtdress']], ['full', 'jumpsuit', 'Jumpsuits & bodysuits', ['fullbody']],
+  ['full', 'dress', 'Dresses', ['dress']], ['full', 'jumpsuit', 'Jumpsuits & bodysuits', ['fullbody']],
   ['full', 'costume', 'Costumes', ['costume', 'sc']],
   ['shoes', 'shoes', 'Shoes', ['shoes']], ['shoes', 'boots', 'Boots', ['boots']], ['shoes', 'socks', 'Socks', ['socks']],
   ['hats', 'hat', 'Hats', ['hat']], ['hats', 'helmet', 'Helmets', ['helmet', 'camerahelmet']], ['hats', 'mask', 'Masks', ['masks']],
@@ -135,8 +136,8 @@ export function create(ctx = {}) {
     }
     for (const [id, x] of Object.entries(doc.items || {})) {
       if (!HEX8.test(id) || !x || typeof x !== 'object' || !models[x.m]) continue;
-      const cat = CAT_KEYS.includes(x.c) ? x.c : 'other';
-      items.set(id, {id, n: typeof x.n === 'string' ? x.n : null, c: cat, s: typeof x.s === 'string' ? x.s : 'misc',
+      const shirt = x.s === 'dress' && /\bshirt dress$/i.test(x.k || ''), cat = shirt ? 'tops' : CAT_KEYS.includes(x.c) ? x.c : 'other';
+      items.set(id, {id, n: typeof x.n === 'string' ? x.n : null, c: cat, s: shirt ? 'shirt' : typeof x.s === 'string' ? x.s : 'misc',
         sl: typeof x.sl === 'string' && HEX8.test(x.sl) ? x.sl : null, p: typeof x.p === 'string' ? x.p.slice(0, 40) : '', m: x.m,
         cn: typeof x.cn === 'string' ? x.cn : '', rgb: rgbHex(x.rgb), f: FAMILY_KEYS.includes(x.f) ? x.f : null,
         fs: Array.isArray(x.fs) ? x.fs.filter(f => FAMILY_KEYS.includes(f)) : (FAMILY_KEYS.includes(x.f) ? [x.f] : []),
@@ -199,6 +200,8 @@ export function create(ctx = {}) {
     else if (C && man?.items?.[who]) C.page = man.items[who];
     if (C && man) { C.thumbs = man.thumbs?.[who] || null; C.hairThumbs = man.hairThumbs?.[who] || null; }
     if (!C) C = {source: 'none', base: '', items: new Map(), models: [], sheets: [], hides: [], looks: null, thumbs: null, hairThumbs: null};
+    const F = await hairFacts();
+    F?.mend(who, C.items, C.models, await F.loadPics());
     C.built = new Map();
     C.prep = new Map();
     return C;
@@ -240,7 +243,9 @@ export function create(ctx = {}) {
     } catch (e) { err('save', e?.message || e); return null; }
   }
 
-  function m3dOf(C, x) {
+  function m3dOf(C, x, own = false) {
+    const y = !own && x.like && C.items.get(x.like);
+    if (y) { const m = m3dOf(C, y, true); return m && {...m, tint: x.tint || m.tint}; }
     const pg = C.page?.[x.id];
     if (pg?.src?.web) return {web: pg.src.web, hd: pg.src.hd || null, hdp: 'hdp' in pg.src ? pg.src.hdp || null : hdpOf(C, x), tint: pg.tint ? rgbCss(pg.tint) : null, layer: pg.layer || '', hides: pg.hides || [], hair: !!pg.hair};
     if (x.src) return {web: x.src.web, hd: x.src.hd || null, hdp: x.src.hdp || null, tint: x.tint, layer: x.ly, hides: x.hides, hair: x.hair};
@@ -252,6 +257,8 @@ export function create(ctx = {}) {
   }
   const hdpOf = (C, x) => (Array.isArray(x.hp) ? srcOf(C.base, x.hp[0], x.hp[1]) : null);
   function thumbOf(C, who, x) {
+    if (x.pic) return {url: x.pic, portrait: true, close: x.s === 'beard'};
+    if (x.like && !Array.isArray(x.t)) x = C.items.get(x.like) || x;
     if (Array.isArray(x.t)) {
       const s = C.sheets[x.t[0]];
       if (s) return {sheet: s.url, x: x.t[1], y: x.t[2], w: s.cell, h: s.cell, sw: s.w, sh: s.h};
@@ -271,7 +278,7 @@ export function create(ctx = {}) {
     it = {id, who, name: x.n, cat: x.c, sub: x.s, slot: x.sl, part: x.p, model: mo[0], colours: mo[1].slice(),
       colour: {name: x.cn || '', rgb: x.rgb, family: x.f}, fits: x.fit, owned: owned[who] ? owned[who].has(id) : null,
       states: states[who]?.[id] || [], m3d: m3dOf(C, x), thumb: thumbOf(C, who, x), isNew: x.isNew,
-      families: x.fs.slice(), label: x.lb || '', similar: x.sim};
+      families: x.fs.slice(), label: x.lb || '', similar: x.sim, like: x.like || '', dye: x.dye || null};
     C.built.set(id, it);
     return it;
   }

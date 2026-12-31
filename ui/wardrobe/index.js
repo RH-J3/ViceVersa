@@ -368,7 +368,7 @@ function applyUi(ctx) {
 
 const isAhead = root => !!root?.closest?.('[data-wdx-ahead]');
 export function shown() {
-  const go = () => { if (done) return; done = true; if (current) { setLayout(current.ctx, window.innerWidth); applyUi(current.ctx); } globalThis.SGExtras3D?.shown?.(); };
+  const go = () => { if (done) return; done = true; if (current) { setLayout(current.ctx, window.innerWidth); applyUi(current.ctx); current.ctx.viewer?.camera?.('reset', {instant: true}); } globalThis.SGExtras3D?.shown?.(); };
   let done = false;
   if (current && layoutFor(window.innerWidth) !== 'phone') document.body.classList.add('vv-room');
   requestAnimationFrame(go); setTimeout(go, 120);

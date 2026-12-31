@@ -202,6 +202,9 @@
   background: radial-gradient(closest-side, rgb(10 8 27 / .45), transparent); pointer-events: none;
 }
 .wdx .wdx-tile-pic img { position: relative; z-index: 1; inline-size: 88%; block-size: 88%; object-fit: contain; transition: transform var(--sg-dur-medium) var(--sg-ease-out); }
+.wdx .wdx-tile-pic.wdx-is-portrait::after { display: none; }
+.wdx .wdx-tile-pic.wdx-is-portrait img { inline-size: 100%; block-size: 100%; object-fit: cover; object-position: 50% 22%; }
+.wdx .wdx-tile-pic.wdx-is-close img { position: absolute; inset: 0; inline-size: 150%; block-size: 150%; max-inline-size: none; translate: -18.7% -22.7%; }
 .wdx .wdx-tile-cell { position: relative; z-index: 1; inline-size: 88%; block-size: 88%; background-repeat: no-repeat; }
 .wdx .wdx-tile-pic.wdx-is-icon { background: radial-gradient(110% 90% at 50% 30%, color-mix(in srgb, var(--wdx-tint, #6f6890) 55%, #6f6890), #322c52 100%); }
 .wdx .wdx-tile-ic { inline-size: 38%; block-size: 38%; color: rgb(255 255 255 / .7); position: relative; z-index: 1; }

@@ -486,7 +486,8 @@ export function create(ctx = {}) {
     const v = ctx.viewer, S = el?.getBoundingClientRect?.(), pop = ui?.querySelector('[data-wdx-lt-pop]');
     if (pop) { delete pop.dataset.wdxStrip; pop.style.removeProperty('--wdx-strip'); }
     if (!v?.makeRoom) return;
-    if (!OWN[open] || !S?.width || !pop) { v.makeRoom(0, 0); return; }
+    if (!open || !S?.width || !pop) { v.makeRoom(0, 0); return; }
+    const C = el.querySelector('canvas')?.getBoundingClientRect(), stands = C?.width ? C.left + C.width / 2 : S.left + S.width / 2;
     const mid = S.left + S.width / 2;
     let lo = S.left, hi = S.right;
     const cut = r => { if (!r?.width || r.bottom <= S.top || r.top >= S.bottom || r.right <= S.left || r.left >= S.right) return;
@@ -494,7 +495,7 @@ export function create(ctx = {}) {
     for (const n of ['browse', 'wearing']) cut(ctx.region?.(n)?.getBoundingClientRect?.());
     const free = hi - lo;
     cut(pop.getBoundingClientRect());
-    if (hi - lo >= 260) { v.makeRoom((lo + hi) / 2 - mid, 0); return; }
+    if (hi - lo >= 260) { v.makeRoom((lo + hi) / 2 - stands, 0); return; }
     if (!isFace(open)) { v.makeRoom(0, 0); return; }
     pop.dataset.wdxStrip = 'true';
     pop.style.setProperty('--wdx-strip', `${Math.round(free - 32)}px`);

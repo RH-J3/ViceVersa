@@ -139,6 +139,13 @@ export function create(ctx = {}) {
     if (!host.demo || typeof ctx.data?.load !== 'function') return;
     Promise.resolve().then(() => ctx.data.load(w)).then(() => { if (!disposed) { asked[w].clear(); askNames(w); render(); } }).catch(() => {});
   }
+  const waits = new Set();
+  function catalogue(w) {
+    const d = ctx.data;
+    if (host.demo || waits.has(w) || typeof d?.load !== 'function' || typeof d.ready !== 'function' || d.ready(w)) return;
+    waits.add(w);
+    Promise.resolve().then(() => d.load(w)).then(() => { if (!disposed) render(); }).catch(() => {}).then(() => waits.delete(w));
+  }
   function onRules() {
     seedAll();
     for (const w of ['lucia', 'jason']) if (char(w)) fillSaved(w);
@@ -644,7 +651,7 @@ export function create(ctx = {}) {
   function chip(p, w, sel, tab) {
     const d = shownOf(p.id, w), nm = esc(nameOf(p.id, w)), list = ways(p, w), cur = stateOf(p, w);
     const way = list.length > 1 ? list.find(x => x.h === cur) : null;
-    const flags = (p.pinned && !X?.docked() ? flag(X ? 'lock' : 'pin', 'Kept when you randomise or clear') : '') + (p.hidden ? flag('eyeoff', 'Hidden in the 3D view') : '')
+    const flags = (p.pinned && !X?.docked() ? flag(X ? 'lock' : 'pin', 'Kept when you randomise or clear') : '') + (p.hidden ? flag('eyeoff', 'Hidden in the 3D view') : ctx.viewer?.under?.(p.id) ? flag('eyeoff', 'Covered on this character') : '')
       + (shownUsual(p, w) ? flag('info', 'Usual way in 3D') : '');
     return `<li class="wdx-chip wdx-is-${d.s}${sel ? ' wdx-is-sel' : ''}${p.hidden ? ' wdx-is-hidden' : ''}" data-wdx-piece="${p.id}">
       <button type="button" class="wdx-chip-main" data-wdx-b="select" data-wdx-id="${p.id}" aria-pressed="${sel}" aria-keyshortcuts="Delete" tabindex="${tab ? 0 : -1}">${pic(p.id, w)}<span class="wdx-chip-txt">${nameHtml(p.id, w, 'wdx-chip-name')}<span class="wdx-chip-sub">${X ? X.sub(p, w, d, sel) : `${studio() ? kindHtml(p.id, w) : ''}${studio() && d.s === 'safe' ? '' : badge(d.s)}`}${way ? `<span class="wdx-chip-way">${wayHtml(way, w)}</span>` : ''}${flags}</span></span></button>
@@ -935,10 +942,11 @@ export function create(ctx = {}) {
       offs.push(bus.on('outfit:change', d => {
         const w = who_(d?.who);
         if (store.get().selected && !now(w).pieces.some(p => p.id === store.get().selected)) store.set({selected: null});
-        fillSaved(w); askNames(w); publish(w, null); lookups(w); schedule(w); render();
+        fillSaved(w); askNames(w); publish(w, null); lookups(w); schedule(w); render(); catalogue(w);
       }));
       offs.push(bus.on('item:fav', d => { if (d?.from !== NAME) Promise.resolve().then(render); }));
-      offs.push(bus.on('char:change', d => { const w = who_(d?.who); fillSaved(w); askNames(w); publish(w, ext().checks?.[w] || null); lookups(w); schedule(w); render(); demoNames(w); }));
+      offs.push(bus.on('char:change', d => { const w = who_(d?.who); fillSaved(w); askNames(w); publish(w, ext().checks?.[w] || null); lookups(w); schedule(w); render(); demoNames(w); catalogue(w); }));
+      offs.push(bus.on('viewer:ready', () => render()));
       offs.push(bus.on('host:update', () => {
         const exp = experimental();
         ensure().then(() => { if (exp !== expWas) { expWas = exp; render(); } });
@@ -949,6 +957,7 @@ export function create(ctx = {}) {
     expWas = experimental();
     askNames(who_());
     render();
+    catalogue(who_());
     ensure();
   }
   function dispose() {

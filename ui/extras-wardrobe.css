@@ -87,6 +87,7 @@
 
 .vv-room .wdx-side { z-index: 3; gap: .7rem; }
 .vv-room .wdx-side-tabs, .vv-room .wdx .wdx-br-src { padding: 0; gap: 3px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.vv-room .wdx .wdx-shell:not([data-wdx-layout="phone"]) .wdx-br-src { display: none; }
 .vv-room .wdx-side-t, .vv-room .wdx .wdx-br-srcb { min-block-size: 2.35rem; border-radius: 0; background: rgb(255 255 255 / .1); color: #fff; transform: skewX(-8deg); font: 600 1.05rem/1 var(--sg-font-display); font-stretch: 62%; letter-spacing: .04em; text-transform: uppercase; }
 .vv-room .wdx-side-t > *, .vv-room .wdx .wdx-br-srcb > * { transform: skewX(8deg); }
 .vv-room .wdx-side-t:hover, .vv-room .wdx .wdx-br-srcb:hover { background: rgb(255 255 255 / .2); }

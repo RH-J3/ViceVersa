@@ -94,6 +94,7 @@
 .wdx .wdx-wn-body .cl-sliders { display: grid; gap: .5rem; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
 .wdx .wdx-wn-body .cl-sliders > .cl-back { order: 1; position: sticky; inset-block-end: 0; z-index: 1; margin: 0; padding: .4rem .5rem; gap: .3rem .6rem; background: #17131c; }
 .wdx .wdx-wn-body .cl-sliders > .cl-back:not(:has(*)) { display: none; }
+@media (max-height: 959.98px) { .vv-room .wdx [data-wdx-dock="true"] .wdx-wn-body .cl-back { flex-wrap: nowrap; gap: .2rem; padding: .3rem 0; } .vv-room .wdx [data-wdx-dock="true"] .wdx-wn-body .cl-back .btn { min-inline-size: 0; padding-inline: .35rem; gap: .3rem; font-size: .84rem; white-space: nowrap; } }
 .wdx .wdx-wn-body .cl-sliders > .note { order: 2; margin: 0; }
 .wdx .wdx-wn-body .cl-sl-head h4 { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
 .wdx .wdx-wn-body :is(.b3d-filters, .cl-sl-d, .cl-sl-scale) { display: none; }
@@ -127,6 +128,9 @@
 .vv-room .wdx [data-wdx-dock="true"] .wdx-wear { display: flex; flex-direction: column; gap: .5rem; min-block-size: 0; }
 .vv-room .wdx [data-wdx-dock="true"] .wdx-lt { inset-inline-end: calc(var(--room-dock) + 1.1rem); }
 .vv-room .wdx [data-wdx-dock="true"] .wdx-lt-bar { display: grid; }
+.vv-room .wdx [data-wdx-dock="true"] .wdx-lt:has(> .wdx-lt-pop:not([hidden], [data-wdx-strip="true"])) { grid-template: minmax(0, 1fr) / auto auto; column-gap: .4rem; }
+.vv-room .wdx [data-wdx-dock="true"] .wdx-lt-bar:has(~ .wdx-lt-pop:not([hidden], [data-wdx-strip="true"])) { grid-area: 1 / 2; }
+.vv-room .wdx [data-wdx-dock="true"] .wdx-lt-pop:not([hidden], [data-wdx-strip="true"]) { grid-area: 1 / 1; inline-size: 290px; }
 .vv-room .wdx [data-wdx-dock="true"] .wdx-lt-btn { inline-size: 2.35rem; block-size: 2.35rem; padding: 0; justify-content: center; }
 .vv-room .wdx [data-wdx-dock="true"] :is(.wdx-lt-t, .wdx-cam-m > span:not(:has(.icon))) { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .vv-room .wdx [data-wdx-dock="true"] .wdx-lt-tag { display: none; }

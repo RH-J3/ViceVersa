@@ -5,16 +5,19 @@ export const PLAIN = Object.freeze({
   jason: Object.freeze({top: 'c73699c1', legs: 'bd4df054', bra: '', briefs: 'd62d0676'}),
 });
 const SHEER = new Set(['c0c41438', '7d769fff', 'de83cfed', '05839b0c', 'fea8ef09', 'bf973a9e', '5d61ba5b', '11a1bdcf', '18b3299a',
-  '6acd0b77', '09633417', '18d0d2f2', 'e4b4eabb', '0fc8e536', '32682a74', '821f49e1', '93dded5e']);
+  '6acd0b77', '09633417', '18d0d2f2', 'e4b4eabb', '0fc8e536', '32682a74', '821f49e1', '93dded5e', '3efa68a5', '6e835cda']);
 const SHEER_NAME = /tights|gstring|pasties|stocking/;
 const WHOLE_NAME = /swimsuit|bodysuit|costume|onesie/;
-const WHOLE = new Set(['1e886604', 'ad480381', 'ca1e3d2d', 'ad37e894']);
+const WHOLE = new Set(['1e886604', 'ad480381', 'ca1e3d2d', 'ad37e894', '6e835cda']);
 const CORSET = 'f272ee21';
+const CHEST = new Set(['2904db44', 'edf746ae']), ONE = 'e21b4d72';
 const BUST_NAME = /corset|bustier/;
 
 export const thin = ({id = '', name = ''} = {}) => SHEER.has(id) || SHEER_NAME.test(name);
 export function covers({id = '', slot = '', name = '', layer = ''} = {}) {
   const on = thin({id, name}) ? 1 : 2;
+  if (CHEST.has(layer) && slot === 'bottom') return {top: 1, legs: 0};
+  if (layer === ONE && slot === 'accessory') return {top: on, legs: on};
   if (BUST_NAME.test(name) || layer === CORSET) return {top: on, legs: slot === 'full' ? on : 0};
   if (slot === 'full' || (slot === 'bottom' && (WHOLE.has(id) || WHOLE_NAME.test(name)))) return {top: on, legs: on};
   if (slot === 'top') return {top: on, legs: 0};

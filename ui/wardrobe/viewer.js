@@ -71,13 +71,13 @@ export function create(ctx = {}) {
   async function parts() {
     if (M) return M;
     const v = q();
-    const [V, S, H, L, Cm, St, Sl, N, I, D, Tt, Lv, La, Fi, Cl, Co, Ft, Br, Mu, Hs, Bd, Wr, Gr, Of, Zo, Sp, Pr, Ly] = await Promise.all([host.viewerModule(), import(`./avatar-stream.js${v}`), import(`./viewer-hair.js${v}`),
+    const [V, S, H, L, Cm, St, Sl, N, I, D, Tt, Lv, La, Fi, Cl, Co, Ft, Br, Mu, Hs, Bd, Wr, Gr, Of, Zo, Sp, Pr, Ly, Hf] = await Promise.all([host.viewerModule(), import(`./avatar-stream.js${v}`), import(`./viewer-hair.js${v}`),
       import(`./viewer-look.js${v}`), import(`./viewer-camera.js${v}`), import(`./viewer-stances.js${v}`), import(`./viewer-still.js${v}`),
       import(`./viewer-npc.js${v}`), import(`./viewer-idle.js${v}`), import(`./viewer-dress.js${v}`), import(`./viewer-tattoo.js${v}`),
-      import(`./viewer-live.js${v}`), import(`./viewer-lamps.js${v}`), import(`./viewer-film.js${v}`), import(`./viewer-cloth.js${v}`), import(`./viewer-coat.js${v}`), import(`./viewer-fit.js${v}`), import(`./viewer-brow.js${v}`), import(`./viewer-muscle.js${v}`), import(`./viewer-style.js${v}`), import(`./viewer-body.js${v}`), import(`./worn-wrap.js${v}`), import(`./viewer-groom.js${v}`), import(`./off-page.js${v}`), import(`./viewer-zones.js${v}`), import(`./viewer-skinplaces.js${v}`), import(`./viewer-press.js${v}`), import(`../studio-layers.js${v}`)]);
+      import(`./viewer-live.js${v}`), import(`./viewer-lamps.js${v}`), import(`./viewer-film.js${v}`), import(`./viewer-cloth.js${v}`), import(`./viewer-coat.js${v}`), import(`./viewer-fit.js${v}`), import(`./viewer-brow.js${v}`), import(`./viewer-muscle.js${v}`), import(`./viewer-style.js${v}`), import(`./viewer-body.js${v}`), import(`./worn-wrap.js${v}`), import(`./viewer-groom.js${v}`), import(`./off-page.js${v}`), import(`./viewer-zones.js${v}`), import(`./viewer-skinplaces.js${v}`), import(`./viewer-press.js${v}`), import(`../studio-layers.js${v}`), import(`./hair-facts.js${v}`)]);
     const THREE = await import('three');
     away = Of.createOffPage();
-    M = {V, THREE, S, H, L, C: Cm, St, Sl, N, I, D, Tt, Lv, La, Fi, Cl, Co, Ft, Br, Mu, Hs, Bd, Wr, Gr, Zo, Sp, Pr, Ly, recut: () => import(`./viewer-recut.js${v}`), face: () => import(`./viewer-face.js${v}`)};
+    M = {V, THREE, S, H, L, C: Cm, St, Sl, N, I, D, Tt, Lv, La, Fi, Cl, Co, Ft, Br, Mu, Hs, Bd, Wr, Gr, Zo, Sp, Pr, Ly, Hf, recut: () => import(`./viewer-recut.js${v}`), face: () => import(`./viewer-face.js${v}`)};
     return M;
   }
   let away = null;
@@ -88,9 +88,8 @@ export function create(ctx = {}) {
   const BODY_UNDER = {top: ['b4d9d470'], bottom: ['e0622b84'], full: ['b4d9d470', 'e0622b84']}, OTHER_CUT = 0.035;
   const CORSET = 'f272ee21';
   const hidesOf = m => { const h = m.hides || []; return m.layer === CORSET && C?.layers ? h.filter(x => !Object.values(C.layers).includes(x?.[0])) : h; };
-  const STAND_IN = {da4d2c04: '6fc9c623'};
   function itemOf(id) {
-    const file = STAND_IN[id] || id, it = ctx.data?.item?.(file, who), g = chars()?.items?.[who]?.[file];
+    const it = ctx.data?.item?.(id, who), g = chars()?.items?.[who]?.[it?.like || M?.Hf?.LIKE[id] || id];
     if (it?.m3d) return {id, part: it.part || g?.slot || '', slot: it.slot || null, m3d: {...it.m3d, hdp: it.m3d.hdp || g?.src?.hdp || null, rgb: it.m3d.rgb || g?.rgb || null, lent: g?.lent || null}, name: it.name};
     return g ? {id, part: g.slot || '', slot: null, m3d: {web: g.src?.web || null, hd: g.src?.hd || null, hdp: g.src?.hdp || null, tint: g.tint ?? null, rgb: g.rgb ?? null,
       layer: g.layer || '', hides: g.hides || [], hair: !!g.hair, lent: g.lent || null}, name: null} : null;
@@ -107,7 +106,13 @@ export function create(ctx = {}) {
       break;
     }
   }
-  const lentTo = it => (it?.m3d?.lent && !C?.npc ? {...it.m3d.lent, lent: true, body: template(M.S.tiersFor(C.base, 'web')[0].src, 'web', {kind: 'base'})} : {});
+  const lentTo = it => {
+    const lent = it?.m3d?.lent, on = C?.npc && (lent || it?.m3d?.hair) ? C.places : null;
+    if (!lent && !on) return {};
+    const body = template(M.S.tiersFor(C.base, 'web')[0].src, 'web', {kind: 'base'});
+    const buzz = on && who === 'jason' && M.Hs.BARE.under.includes(it.id) && chars()?.items?.jason?.[M.Hs.BARE.cut]?.src || null;
+    return {...lent, lent: !!lent, worn: true, body, buzz: buzz && M.S.tiersFor(buzz, 'web')[0].src, ...(on ? {onto: {key: `on:${on.key}`, from: lent?.onto.from || on.from, to: on.to}} : {})};
+  };
   let npcIdx = null, npcWant = '';
   const hairTry = {lucia: null, jason: null};
   const npcNow = w => {
@@ -338,6 +343,7 @@ export function create(ctx = {}) {
     c.enableDamping = true; c.dampingFactor = 0.14; c.rotateSpeed = 0.8; c.zoomSpeed = 0.9;
     c.addEventListener('start', () => { cam.active = true; cam.moved = true; cam.tween = null; view.wake?.(); });
     c.addEventListener('end', () => { cam.active = false; view.wake?.(); });
+    c.domElement?.addEventListener('wheel', e => { if (e.deltaY > 0) requestAnimationFrame(() => homeward()); else if (e.deltaY < 0) { const y = pointedAt(e), d = view.camera.position.distanceTo(c.target); requestAnimationFrame(() => toPointer(y, d)); } }, {passive: true, capture: true});
     view.scene.background = null;
     view.vvTurning = on => { M.H.setTurning(on); syncShared(); };
     if (view.software) view.vvTurning(false);
@@ -604,7 +610,8 @@ export function create(ctx = {}) {
   }
   const inflight = new Map();
   const fileKey = (src, onto = null, turn = '') => `${src.url}|${quality === 'simple' ? 's' : 'f'}${onto ? '|' + onto.key : ''}${turn ? '|' + turn : ''}${src.face ? '|face:' + src.face.key : ''}`;
-  function template(src, tier, {signal, priority = 0, kind = 'garment', item = null, onto = null, body = null, full = false, wild = false, lent = false, turn = ''} = {}) {
+  const shaves = src => !!M.Hs.SHAVED[/\/hair\/[0-9a-f]{8}_([0-9a-f]{16})/.exec(src.url)?.[1]];
+  function template(src, tier, {signal, priority = 0, kind = 'garment', item = null, onto = null, body = null, full = false, wild = false, lent = false, worn = false, turn = '', buzz = null} = {}) {
     const key = fileKey(src, onto, turn);
     const hit = cache.get(key);
     if (hit) return Promise.resolve({...hit, key});
@@ -621,6 +628,8 @@ export function create(ctx = {}) {
         if (!view?.renderer) throw abortErr();
         const v = view, obj = await v.parse(buf, {meshopt: !!src.meshopt});
         const {THREE, S, H, L, V} = M;
+        if (buzz && shaves(src)) obj.clear();
+        if (buzz) obj.add(...(await v.parse(await queue.get(buzz, {tier, priority, signal: ctl.signal}), {meshopt: !!buzz.meshopt})).children);
         if (src.face) {
           const file = x => queue.get(x, {tier, priority, signal: ctl.signal});
           await (await M.face()).giveFace(THREE, obj, src.face, {open: async x => v.parse(await file(x), {meshopt: !!x.meshopt}), picture: async x => createImageBitmap(new Blob([await file(x)], {type: 'image/png'})),
@@ -638,11 +647,12 @@ export function create(ctx = {}) {
         H.dropStubs(obj);
         if (lent) { const l = []; obj.traverse(o => { if ((o.isLineSegments || o.isLine) && H.slotOf(o) !== 'hair') l.push(o); }); for (const o of l) o.removeFromParent(); }
         const segs = H.countSegments(obj), cut = /\/hair\/[0-9a-f]{8}_([0-9a-f]{16})/.exec(src.url)?.[1];
+        if (segs && M.Hf?.WIDER[cut]) M.Hf.widen(obj, M.Hf.WIDER[cut]);
         if (segs) {
           const e = body && await body.catch(() => null);
-          await dressHair(obj, {onto, on: e && headOf(e.root, /\/jason\//.test(e.url) ? 'jason' : 'lucia'), own: item && view.base?.root && !C?.npc && headOf(view.base.root, who), person: !!body, full: full || M.Ft.isBare(src.url), wild, turn, cut, named: /_([0-9a-f]{16})/.exec(src.url)?.[1] || '',
-            worn: !!item, left: M.Hs.SHAVED[cut] || (face === 'jason' && M.Hs.SHAVED.own) || 0, drop},
-          {shared: hairShared, msaa: !live && v.quality !== 'simple', lamps: live && {U: live.lamps.U, PARS: M.La.PARS}, tier, person: !!body && !lent, bare: /\/lucia\//.test(src.url), phone: v.software ? 'slow' : phone()});
+          await dressHair(obj, {onto: onto?.to ? onto : null, on: e && headOf(e.root, /\/jason\//.test(e.url) ? 'jason' : 'lucia'), own: item && view.base?.root && !C?.npc && headOf(view.base.root, who), person: !!body, full: full || M.Ft.isBare(src.url), wild, turn, cut, named: /_([0-9a-f]{16})/.exec(src.url)?.[1] || '',
+            worn: !!item, left: (!buzz && M.Hs.SHAVED[cut]) || (face === 'jason' && M.Hs.SHAVED.own) || 0, drop},
+          {shared: hairShared, msaa: !live && v.quality !== 'simple', lamps: live && {U: live.lamps.U, PARS: M.La.PARS}, tier, person: !!body && !worn, bare: /\/lucia\//.test(src.url), phone: v.software ? 'slow' : phone()});
         }
         if (kind === 'base') { await slicer.yield(); L.straighten(THREE, obj); await slicer.yield(); L.weldSeams(THREE, obj); await slicer.yield(); L.markInset(THREE, obj); job.shape({root: obj, url: src.url}); if (live) await M.Co.markSeams(THREE, obj, L.isSkin, {away, yieldFn: () => slicer.yield()}); }
         if (kind === 'garment') { await slicer.yield(); L.markNear(THREE, obj); }
@@ -941,6 +951,8 @@ export function create(ctx = {}) {
       const [nid, hid] = npcWant.split('|'), idx = (await npcIndex())?.[w], n = nid ? idx?.[nid] : null, hair = hid ? idx?.[hid] : null;
       if (w !== who || cj !== charJob) return;
       C = M.N.charFor(C, n) || C;
+      if (C.npc) C = {...C, places: M.N.headPlaces(await M.N.loadMore(), w, C.npc)};
+      if (w !== who || cj !== charJob) return;
       if (hair?.hair && hair.strands) C = {...C, hair: hair.hair, ...(hair.ramps?.hair ? {ramps: {...C.ramps, hair: hair.ramps.hair}} : {})};
     }
     const v = view; if (!v) return;
@@ -1014,7 +1026,7 @@ export function create(ctx = {}) {
       want = clothed(asked);
       for (const p of want) {
         const e = worn.get(p.id), item = e && itemOf(p.id), m = item?.m3d;
-        if (!m || m.lent || !drawable(p.id) || ![m.web, m.hd, m.hdp].some(x => x?.url === e.url)) continue;
+        if (!m || m.lent || m.hair || !drawable(p.id) || ![m.web, m.hd, m.hdp].some(x => x?.url === e.url)) continue;
         if (view.base.pose) await fitted(e.root);
         if (cj !== charJob || v !== view) throw abortErr();
         if (!slots.has(p.id)) dressOne({...p, item}, e, e.tier, true);
@@ -1104,34 +1116,39 @@ export function create(ctx = {}) {
   }
   function hairCover() {
     if (!view) return;
-    const covered = new Set();
+    const covered = new Set(), coat = o => (o.userData.sgHair === 'brows' && o.geometry?.userData?.sgBrow === 0 ? 'buzz' : o.userData.sgHair);
     for (const [k, s] of slots) {
       if (!s.item?.m3d?.hair || s.hidden || k.endsWith('#hd')) continue;
-      const under = M.Hs?.UNDER.includes(k);
-      view.slots.get(k)?.root.traverse(o => { if (o.userData?.sgHair && !under) covered.add(o.userData.sgHair); });
+      if (M.Hf?.OWN.has(s.id)) { view.slots.get(k)?.root.traverse(o => { if (o.userData?.sgHair) { o.visible = false; o.userData.sgHidden = true; } }); continue; }
+      const under = isUnder(k);
+      view.slots.get(k)?.root.traverse(o => { if (o.userData?.sgHair && !under) covered.add(coat(o)); });
     }
-    if (pv?.key && view.slots.get(pv.key)) view.slots.get(pv.key).root.traverse(o => { if (o.userData?.sgHair) covered.add(o.userData.sgHair); });
+    if (pv?.key && view.slots.get(pv.key) && !M.Hf?.OWN.has(pv.id) && !isUnder(pv.id)) view.slots.get(pv.key).root.traverse(o => { if (o.userData?.sgHair) covered.add(coat(o)); });
     const scalp = baseHair.some(h => h.scalp && !h.fading);
     for (const h of baseHair) view.slots.get(h.slotKey)?.root.traverse(o => {
       if (!o.userData?.sgHair) return;
-      const show = !covered.has(o.userData.sgHair) && !(scalp && !h.scalp && o.userData.sgHair === 'hair' && !o.userData.sgStray) && (!h.only || h.only.includes(o.userData.sgHair));
+      const show = !covered.has(coat(o)) && !(scalp && !h.scalp && o.userData.sgHair === 'hair' && !o.userData.sgStray) && (!h.only || h.only.includes(o.userData.sgHair));
       o.visible = show; o.userData.sgHidden = !show;
     });
     view.slots.get('base-brow')?.root.traverse(o => { if (o.userData?.sgHair) o.visible = !(o.userData.sgHidden = covered.has('brows')); });
     attachLoose();
+    ownDye();
     dyeNow();
     scalpSoon();
   }
-  let dyed = {hair: null, beard: null, top: false};
+  let dyed = {hair: null, beard: null, top: false}, picked = dyed;
+  const ownDye = () => { const c = picked.hair ? null : [...slots.values()].filter(s => !s.hidden).map(s => s.id).concat(pv?.id || []).map(id => ctx.data?.item?.(id, who)?.dye).filter(isDye).pop(); dyed = c ? {...picked, hair: c, top: true} : picked; };
   const CLOSE = 0.012, SHAVEN = 0.0025, close = (o, person = C?.npc) => hairKind(o) === 'hair' && o.geometry?.userData?.sgLong < (person ? SHAVEN : CLOSE);
-  const onTop = () => { let long = false, short = false; if (dyed.top) for (const [k, s] of view.slots) if (!k.startsWith('base-')) s.root?.traverse(o => { if (hairKind(o) === 'hair') { long ||= o.geometry?.userData?.sgLong > 0.02; short ||= close(o); } }); return long && short; };
+  const isUnder = k => !C?.npc && !!M.Hs?.UNDER.includes(k === 'preview' ? pv?.id : k);
+  const onTop = () => { let long = false, short = false; if (dyed.top) for (const [k, s] of view.slots) if (!k.startsWith('base-')) { short ||= isUnder(k); s.root?.traverse(o => { if (hairKind(o) === 'hair') { long ||= o.geometry?.userData?.sgLong > 0.02; short ||= close(o); } }); } return long && short; };
   const DYE = 0.42;
   const tone = (x, k) => { if (!x) return null; const c = new M.THREE.Color(x), hi = Math.max(c.r, c.g, c.b); return c.multiplyScalar(k * (hi ? 1 - 0.5 * (hi - Math.min(c.r, c.g, c.b)) / hi : 1)); };
   const isDye = x => /^#[0-9a-f]{6}$/i.test(x || '');
   const hairKind = (o, own) => { const k = o.userData?.sgHair; return k === 'beard' ? 'beard' : k === 'hair' || (!own && k === 'brows' && o.geometry?.userData?.sgBrow === 0) ? 'hair' : ''; };
   function dye(o = {}) {
-    dyed = {hair: isDye(o.hair) ? o.hair : null, beard: isDye(o.beard) ? o.beard : null, top: !!o.top};
+    dyed = picked = {hair: isDye(o.hair) ? o.hair : null, beard: isDye(o.beard) ? o.beard : null, top: !!o.top};
     if (!view?.renderer) return;
+    ownDye();
     dyeNow(); scalpKey = ''; scalpNow(); view.render();
   }
   function dyeNow() {
@@ -1168,21 +1185,22 @@ export function create(ctx = {}) {
       if (g.userData.sgBrow) { if (g.userData.sgBrow === 1) brows.push({points: at}); return; }
       const all = g.userData.sgLod?.strands || at.length / 3;
       if (k === 'beard' && (dyed.hair || base.uniforms.sgEven?.value)) return;
-      if (dyed.hair && own) return;
-      worn.push({points: at, most: close(o) ? (dyed.hair && !top ? 0.9 : who === 'lucia' ? 0.62 : 0.3) : 1, scale: (all / (at.length / 3)) * (k === 'beard' ? 0.07 * (all < 8000 ? 3 : 1) : 1), strands: k === 'beard' ? 0 : all, fair: o.userData.sgRamp && !dyed.hair ? M.H.lightOf(o.userData.sgRamp).fair : 0, mean: o.userData.sgRoot || g.userData.sgMean, n: k === 'beard' ? 0 : at.length, over: g.userData.sgOver,
+      if (dyed.hair && own && !top) return;
+      worn.push({points: at, most: k === 'beard' ? 0.15 : close(o) ? (dyed.hair && !top ? 0.9 : who === 'lucia' ? 0.62 : 0.3) : 1, scale: (all / (at.length / 3)) * (k === 'beard' ? 0.07 * (all < 8000 ? 3 : 1) : 1), strands: k === 'beard' ? 0 : all, fair: o.userData.sgRamp && !dyed.hair ? M.H.lightOf(o.userData.sgRamp).fair : 0, mean: o.userData.sgRoot || g.userData.sgMean, n: k === 'beard' ? 0 : at.length, over: g.userData.sgOver,
         crop: base.uniforms.sgEven?.value && k !== 'beard' ? cropped(g.userData.sgLong) : 0, all: (o.material?.uniforms?.sgRamped?.value.x ? o.material.uniforms.sgRamp.value[0].toArray() : g.userData.sgMean?.map(x => x * 2))?.map(x => x * (o.material?.uniforms?.sgTone?.value ?? 1))});
     });
-    for (const [slot, s] of view.slots) add(s.root, slot === 'base-hair');
+    for (const [slot, s] of view.slots) if (!isUnder(slot)) add(s.root, slot === 'base-hair');
     const key = `${base.key}|${[...worn, ...brows].map(w => aid(w.points)).join()}`;
     if (key === scalpKey) return;
     scalpKey = key;
     const most = worn.filter(w => w.n).sort((a, b) => b.n - a.n)[0] || worn[0], shaven = !!C?.npc && most?.most < 1, crop = !shaven && most?.crop && M.L.onSkin(M.THREE, view.base.root, most.points) > 0.8 ? most.crop : 0;
+    const hairs = worn.filter(w => w.n), allShort = hairs.length > 0 && hairs.every(w => w.most < 1);
     const few = Math.max(1, Math.min(3, 24000 / Math.max(1, worn.reduce((n, w) => n + w.strands, 0))));
     for (const w of worn) w.scale *= shade(w.fair, w.n ? crop : 0) * (w.strands ? few : 1);
-    M.L.scalpShade(M.THREE, view.base.root, worn, {crop, fore: base.uniforms.sgEven?.value && !shaven ? base.uniforms.sgFore.value : null, line: base.uniforms.sgEven?.value > 1.5 ? M.L.hairline(who) : null, whole: who === 'lucia'});
+    M.L.scalpShade(M.THREE, view.base.root, worn, {crop, fore: base.uniforms.sgEven?.value && !shaven ? base.uniforms.sgFore.value : null, line: base.uniforms.sgEven?.value > 1.5 ? M.L.hairline(who) : null, whole: who === 'lucia', shaved: allShort && !C?.npc ? {line: M.L.hairline(who), by: Math.max(0.5, most.most), edge: -0.002} : null});
     M.L.scalpShade(M.THREE, view.base.root, brows, {attr: 'sgbrow', ...M.L.BROW});
     if (most && base.uniforms.sgScalpCol) {
-      const skin = most.most < 1, dye = dyed.hair && !top, k = !skin ? [0.75, 0.6, 0.5] : dye ? [0.85, 0.85, 0.85] : [0.6, 0.6, 0.6];
+      const skin = most.most < 1, dye = dyed.hair && !top, k = !skin ? (dye && crop && who === 'lucia' ? [0.35, 0.3, 0.27] : [0.75, 0.6, 0.5]) : dye ? [0.85, 0.85, 0.85] : [0.6, 0.6, 0.6];
       const c = (dye ? tone(dyed.hair, 1).toArray() : most.mean).map((x, i) => x * k[i]), own = !dyed.hair && crop && most.all;
       base.uniforms.sgScalpCol.value.setRGB(...c.map((x, i) => (own ? x + (own[i] * CROP[i] - x) * crop : x)));
       base.uniforms.sgCrop.value = (skin && dye) || shaven ? 1 : crop;
@@ -1208,6 +1226,7 @@ export function create(ctx = {}) {
   const broken = new Set();
   const pieceOf = id => { const g = chars()?.items?.[who]?.[id], it = itemOf(id); return {id, slot: g?.slot || it?.part || '', name: g?.n || '', layer: it?.m3d?.layer || ''}; };
   const drawable = id => !broken.has(id) && !!itemOf(id)?.m3d?.web && !underSkin(id);
+  const ownSelf = () => !C?.npc && !npcWant && !npcNow(who);
   function clothed(list, {plus = [], minus = []} = {}) {
     if (!M?.D || !chars()) return list;
     const on = list.filter(p => !p.hidden && !minus.includes(p.id) && drawable(p.id)).map(p => pieceOf(p.id));
@@ -1359,8 +1378,10 @@ export function create(ctx = {}) {
     perf.bytesDirty = true;
     if (culling || !view) return;
     culling = true;
-    queueMicrotask(() => { culling = false; if (view?.base) { overBuild(); view.cull(false); layering(); coverSoon(); } view?.render(); });
+    queueMicrotask(() => { culling = false; if (view?.base) { overBuild(); ranks(); view.cull(false); layering(); coverSoon(); } view?.render(); });
   }
+  const isPlain = id => ownSelf() && id !== M.D.PLAIN[who]?.legs && want.some(p => p.id === id && p.plain);
+  function ranks() { for (const [k, s] of view.slots) { const id = idAt(k), c = M.D.covers(pieceOf(id)); s.under = isPlain(id); s.thin = ownSelf() && c.top < 2 && c.legs < 2; } }
   const COVER = Object.freeze({cell: 0.02, near: 0.03, side: 0.012, under: 0.02, facing: 0.5});
   const PATCH = Object.freeze({most: 0.12, edge: 0.12, over: 0.75, far: 0.06, side: 0.022, skin: 0.008, small: 16});
   const coverCache = new Map();
@@ -1772,7 +1793,7 @@ export function create(ctx = {}) {
     const there = m => !!m.geometry.getAttribute('position');
     for (const it of inner) {
       if (!it.list.every(there)) continue;
-      const outers = it.layer ? pieces.filter(pc => pc !== it.self && !(it.self?.kind.tie && pc.kind.part === 'top') && (pc.hides.includes(it.layer) || (pc.kind.apron && ['top', 'bottom', 'outer'].includes(it.self?.kind.part))) && !(it.self && M.V.underLeg?.(pc.slot, it.self.slot, it.layer))).map(pc => Object.assign(pc.meshes.filter(m => m.visible !== false && there(m) && !seeThrough(m)), {shoe: !pc.root.userData.sgShoe ? '' : (pc.slot.hides || []).some(h => Array.isArray(h) && M.V.closedToe(h[1])) ? 'closed' : 'straps'})).filter(l => l.length) : [];
+      const outers = it.layer ? pieces.filter(pc => pc !== it.self && !(it.self && M.V.apart?.(pc.slot, it.self.slot)) && !(it.self?.kind.tie && pc.kind.part === 'top') && (pc.hides.includes(it.layer) || (pc.kind.apron && ['top', 'bottom', 'outer'].includes(it.self?.kind.part))) && !(it.self && M.V.underLeg?.(pc.slot, it.self.slot, it.layer))).map(pc => Object.assign(pc.meshes.filter(m => m.visible !== false && there(m) && !seeThrough(m)), {shoe: !pc.root.userData.sgShoe ? '' : (pc.slot.hides || []).some(h => Array.isArray(h) && M.V.closedToe(h[1])) ? 'closed' : 'straps'})).filter(l => l.length) : [];
       if (!outers.length || it.list.some(m => !m.geometry.getAttribute('normal'))) { for (const m of it.list) put(m, null); continue; }
       const key = `${it.list.map(m => `${aid(flat(m.geometry))}/${(m.userData.sgHide || []).join('')}${tiptoe(m) ? '/' + v.base.heel : ''}`).join()}|${it.body ? 'b' : ''}|${outers.flat().map(m => aid(flat(m.geometry))).sort().join(',')}`;
       let done = coverCache.get(key);
@@ -1831,7 +1852,7 @@ export function create(ctx = {}) {
     if (changed) { v.cull(false); v.render(); }
   }
   const INSET = 0.006, INSET_MAX = 0.015;
-  const OTHER_IN = 0.045, otherFile = id => { const u = itemOf(id)?.m3d?.web?.url || ''; return /[?&]src=lp&/.test(u) ? u : ''; };
+  const UNDER_IN = 0.045, OTHER_IN = 0.045, otherFile = id => { const u = itemOf(id)?.m3d?.web?.url || ''; return /[?&]src=lp&/.test(u) ? u : ''; };
   const isApron = id => /apron/.test(otherFile(id)), isOver = id => /apron|gilet|vest(?!i)|jacket|coat/.test(otherFile(id)), isTie = id => /neckweartie/.test(otherFile(id)), isSuit = id => itemOf(id)?.part === 'full' && /suit|overall/.test(otherFile(id)) && !/swim|wetsuit/.test(otherFile(id));
   const CLOTH = new Set(['top', 'bottom', 'full', 'outer']);
   const torso = new WeakMap();
@@ -1856,21 +1877,23 @@ export function create(ctx = {}) {
     const v = view;
     if (!v?.base) return;
     if (live) earsUnder();
-    const list = [], GEAR = 0.02;
+    const list = [], GEAR = 0.02, self = typeof ownSelf === 'function' && ownSelf();
     let gear = 0;
     for (const [k, s] of v.slots) {
       const id = idAt(k), it = itemOf(id), part = it?.part, out = outside(it, s.layer);
       s.kind = {part, apron: isApron(id), tie: isTie(id), out: !!out};
       s.root.userData.sgGear = false; s.root.userData.sgOn = {neck: 'laid', band: 'laid'}[liesOn(it)] || (LIES.includes(s.layer) || out === 'misc' ? 'lies' : '');
       if (s.hidden || !(s.layer || out) || !s.root.userData.sgU) continue;
-      list.push({plain: want.some(p => p.id === id && p.plain), thin: M.D.thin(pieceOf(id)), top: part === 'top', dress: ['top', 'bottom', 'outer'].includes(part), gear: part === 'accessory' && s.layer !== ON.tie && (out === 'armour' || onTorso(s.root)), on: M.D.thin(pieceOf(id)) ? [] : BODY_UNDER[part] || [], cut: part === 'bottom' || /[?&]src=lp&/.test(it?.m3d?.web || '') ? OTHER_CUT : 0, over: isOver(id), apron: isApron(id), tie: isTie(id), suit: isSuit(id), deep: 0, layer: out ? '' : s.layer, hides: masksOf(s), root: s.root, U: s.root.userData.sgU, up: 0});
+      list.push({under: self && id !== M.D.PLAIN?.[who]?.legs && want.some(p => p.id === id && p.plain), plain: want.some(p => p.id === id && p.plain), thin: M.D.thin(pieceOf(id)), neck: part === 'neck', feet: part === 'feet', top: part === 'top', dress: ['top', 'bottom', 'outer'].includes(part), gear: part === 'accessory' && s.layer !== ON.tie && (out === 'armour' || onTorso(s.root)), on: M.D.thin(pieceOf(id)) ? [] : BODY_UNDER[part] || [], cut: part === 'bottom' || /[?&]src=lp&/.test(it?.m3d?.web || '') ? OTHER_CUT : 0, over: isOver(id), apron: isApron(id), tie: isTie(id), suit: isSuit(id), deep: 0, layer: out ? '' : s.layer, hides: masksOf(s), root: s.root, U: s.root.userData.sgU, up: 0});
     }
     const covers = (a, layer) => a.hides.includes(layer);
     for (let n = 0; n < list.length; n++) {
       let moved = false;
-      for (const a of list) for (const b of list) if (a !== b && ((a.plain && b.thin) || (covers(a, b.layer) && !(b.plain && a.thin))) && b.up < a.up + 1) { b.up = Math.min(a.up + 1, 3); moved = true; }
+      for (const a of list) for (const b of list) if (a !== b && (self ? !a.under && !b.under && covers(a, b.layer) : (a.plain && b.thin) || (covers(a, b.layer) && !(b.plain && a.thin))) && b.up < a.up + 1) { b.up = Math.min(a.up + 1, 3); moved = true; }
       if (!moved) break;
     }
+    const picked = list.filter(x => self && !x.plain && (x.dress || x.gear || x.thin || x.neck));
+    if (picked.length) for (const x of list) { if (x.under) x.up = Math.min(3, Math.max(...picked.map(y => y.up)) + 2); if (x.plain || (x.feet && list.some(y => y.plain))) x.deep = UNDER_IN; }
     const over = list.some(a => a.over);
     if (over || list.some(a => a.tie)) { for (const x of list) if (!x.over && (x.tie || !x.gear)) { x.deep = x.tie ? (over ? OTHER_IN - 0.005 : 0) : OTHER_IN + Math.min(INSET_MAX, x.up * INSET); if (x.tie) x.gear = false; } }
     else if (list.some(a => a.suit)) for (const x of list) if (x.top) x.deep = OTHER_IN + Math.min(INSET_MAX, x.up * INSET);
@@ -2499,6 +2522,7 @@ export function create(ctx = {}) {
       const r = v.replaceBase(obj, {meshLayers: C.layers || {}});
       if (!r) { unpin(e.key); return; }
       for (const o of r.old) o.userData.sgOld = true;
+      v.base.root.userData.sgU = U;
       const old = base;
       base = {key: e.key, tier: j.tier, uniforms: U, src: C.base};
       putBrows(e);
@@ -2512,7 +2536,7 @@ export function create(ctx = {}) {
     if (j.piece) {
       const s = [...slots.values()].find(x => x.id === j.id);
       if (!s) return;
-      const e = await template(j.src, 'hd', {signal, priority: 1, item: clothOf(s.item)});
+      const e = await template(j.src, 'hd', {signal, priority: 1, item: clothOf(s.item), ...lentTo(s.item)});
       await fitted(e.root);
       const now = slots.get(j.id);
       if (signal.aborted || v !== view || now !== s) { if (!signal.aborted && now !== s) return; throw abortErr(); }
@@ -2731,7 +2755,7 @@ export function create(ctx = {}) {
     if (typeof document !== 'undefined' && (document.body?.classList.contains('vv-room') || dom.canvas.closest?.('[data-wdx-ahead]'))) {
       const r = dom.canvas.getBoundingClientRect(), at = q => document.querySelector(q)?.getBoundingClientRect(), bar = at('.wdx-bar'), who = at('.wdx-bar .wdx-chars-b') || at('.wdx-bar .wdx-who');
       const portrait = ['three-quarter', 'upper'].includes(name), beside = who && who.right < r.left + r.width / 2 - H * (name === 'face' ? 0.24 : name === 'upper' ? 0.13 : 0.08);
-      const top = bar ? (beside ? bar.top - 8 : bar.bottom + 6) - r.top : 0, foot = portrait ? 0 : r.bottom - (at('.wdx-wearbox')?.top || r.bottom);
+      const top = bar ? (beside ? bar.top - 8 : bar.bottom + (name === 'three-quarter' ? 48 : 6)) - r.top : 0, foot = portrait ? 0 : r.bottom - (at('.wdx-wearbox')?.top || r.bottom);
       return {top: Math.min(0.3, Math.max(0, top) / H), bottom: Math.min(0.4, Math.max(0, foot) / H)};
     }
     return {bottom: Math.min(0.3, bar / H), top: Math.min(ctx.host?.studio && dom.canvas.clientWidth >= 1024 ? 0.14 : 0.08, (H < 440 ? 24 : ctx.host?.studio ? 76 : 40) / H)};
@@ -2816,12 +2840,33 @@ export function create(ctx = {}) {
     s.theta += rad;
     moveTo({target: c.target.clone(), position: c.target.clone().add(new THREE.Vector3().setFromSpherical(s))}, false);
   }
+  function pointedAt(e) {
+    const {camera: k, controls: c} = view, r = c.domElement.getBoundingClientRect(), ray = new M.THREE.Vector3((e.clientX - r.x) / r.width * 2 - 1, 1 - (e.clientY - r.y) / r.height * 2, 0.5).unproject(k).sub(k.position), to = c.target.clone().sub(k.position);
+    return M.THREE.MathUtils.clamp(k.position.y + ray.y * to.lengthSq() / ray.dot(to), 0.05, 1.75);
+  }
+  function toPointer(y, d) {
+    if (!view?.renderer || !base || own || cam.tween || !Number.isFinite(y)) return;
+    const c = view.controls, by = (y - c.target.y) * Math.max(0, 1 - view.camera.position.distanceTo(c.target) / d);
+    if (Math.abs(by) < 1e-4) return;
+    c.target.y += by; view.camera.position.y += by; c.update(); view.render();
+  }
+  function homeward(at = null) {
+    if (!view?.renderer || !base || own || cam.tween) return null;
+    const {THREE} = M, c = view.controls, near = viewOf('three-quarter'), all = viewOf('full'), d = at ?? view.camera.position.distanceTo(c.target), {smoothstep} = THREE.MathUtils;
+    const by = near.target.lerp(all.target, smoothstep(d, near.dist, all.dist)).sub(c.target).multiplyScalar(smoothstep(d, near.dist * 0.5, near.dist * 0.95));
+    if (at != null) return by;
+    if (by.lengthSq() < 1e-8) return null;
+    c.target.add(by); view.camera.position.add(by); c.update(); view.render();
+    return by;
+  }
   function zoomBy(f) {
     if (!view || !base) return;
     cam.moved = true;
     const c = view.controls, off = view.camera.position.clone().sub(c.target);
     const d = Math.max(c.minDistance, Math.min(c.maxDistance, off.length() * f));
-    moveTo({target: c.target.clone(), position: c.target.clone().add(off.setLength(d))}, false);
+    const to = c.target.clone(), by = f > 1 && homeward(d);
+    if (by) to.add(by);
+    moveTo({target: to, position: to.clone().add(off.setLength(d))}, false);
   }
   function setTurntable(on, save = true) {
     cam.turntable = !!on && !reduced();
@@ -2953,13 +2998,14 @@ export function create(ctx = {}) {
         const U = L.pieceUniforms(THREE); U.sgFade.value = 0;
         const r = v.replaceBase(instance(e, U, {base: true}), {meshLayers: C.layers || {}});
         for (const o of r?.old || []) o.userData.sgOld = true;
+        if (r) v.base.root.userData.sgU = U;
         const old = base; base = {key: e.key, tier: 'web', uniforms: U, src: C.base};
         afterChange(); await crossFade([U], [old.uniforms]); v.dropMeshes(r?.old || []); unpin(old.key);
       }
     }
     for (const s of [...slots.values()]) {
       if (s.tier === 'web' || v !== view) continue;
-      const e = await template(S.tiersFor(srcOf(s.item.m3d), 'web')[0].src, 'web').catch(() => null);
+      const e = await template(S.tiersFor(srcOf(s.item.m3d), 'web')[0].src, 'web', lentTo(s.item)).catch(() => null);
       if (!e || slots.get(s.id) !== s) continue;
       const U = L.pieceUniforms(THREE); U.sgFade.value = 0;
       const tmp = `${s.id}#hd`, m3d = s.item.m3d;
@@ -3191,5 +3237,6 @@ export function create(ctx = {}) {
     el?.querySelector?.('[data-wdx-view]')?.remove?.();
     el = null; dom = {}; stage = null;
   }
-  return {get live() { return live; }, mount, setCharacter, asNow, dress, preview, endPreview, camera, frame, turn, zoom: zoomBy, highlight, setHidden, veil, setQuality, setStage, tattoo, tattoosChanged: () => (who ? reInk(who) : null), tryBody, readyBody, peek, renderTo, settled, headToToe, stats, three, showLook, on, wear, dye, lend, prefetch, files, pause, holdPose, idle: setIdle, repaint, redraw, makeup, tryHair, makeRoom, dispose};
+  const under = id => { if (!M?.D || !base || ownSelf()) return false; const p = pieceOf(id), c = M.D.covers(p); return (c.top === 1 && p.slot !== 'outer') || c.legs === 1; };
+  return {get live() { return live; }, under, mount, setCharacter, asNow, dress, preview, endPreview, camera, frame, turn, zoom: zoomBy, highlight, setHidden, veil, setQuality, setStage, tattoo, tattoosChanged: () => (who ? reInk(who) : null), tryBody, readyBody, peek, renderTo, settled, headToToe, stats, three, showLook, on, wear, dye, lend, prefetch, files, pause, holdPose, idle: setIdle, repaint, redraw, makeup, tryHair, makeRoom, dispose};
 }

@@ -40,6 +40,12 @@ body #panel#panel .wdx .wdx-oc-meta .wdx-oc-fold, .wdx .wdx-oc-meta .wdx-oc-fold
 .wdx .wdx-oc-nav { flex: 0 0 auto; display: flex; flex-direction: column; gap: var(--sg-space-3); min-inline-size: 0; }
 .wdx .wdx-oc-cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.6rem, 1fr)); gap: .5rem; min-inline-size: 0; }
 .wdx .wdx-oc-cats[hidden] { display: none; }
+.wdx .wdx-oc-police .wdx-oc-cats { display: flex; flex-wrap: wrap; gap: .35rem; }
+.wdx .wdx-oc-chip { display: inline-flex; align-items: center; gap: .4rem; min-block-size: 2.2rem; padding: .25rem .7rem; border: 1px solid rgb(255 255 255 / .22); background: transparent; color: #fff; font: inherit; font-size: .95rem; cursor: pointer; }
+.wdx .wdx-oc-chip .icon { display: none; }
+.wdx .wdx-oc-chip .wdx-oc-n { color: inherit; opacity: .8; font-size: .88em; }
+.wdx .wdx-oc-chip:hover { background: rgb(255 255 255 / .14); }
+.wdx .wdx-oc-chip.wdx-is-on, .wdx .wdx-oc-chip.wdx-is-on:hover { background: #fff; color: #242230; }
 .wdx .wdx-oc-card {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: .1rem; min-inline-size: 0; min-block-size: 6.6rem; padding: .45rem .3rem .45rem;
   border: 0; border-radius: var(--sg-radius-md); overflow: hidden; background: var(--wdx-studio, radial-gradient(110% 80% at 50% 18%, #8b889f 0%, #5f5c76 48%, #3a3853 100%));
