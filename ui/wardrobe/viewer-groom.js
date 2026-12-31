@@ -30,7 +30,7 @@ export async function groom({THREE, Ft, H, Hs, Br, Rc}, heads, root, {onto = nul
     if (!shape) return;
     const {eye} = s, skin = !head && Ft.FULL.has(key) ? heads.skin(s) : null;
     await Ft.settleLines(THREE, tree, lines, shape, H.lineIndex, yieldFn, {skin, ...(eye ? {long: look ? look.wave[1] / 7 : Hs.pieceOf(key), most: 7,
-      wear: (groups, h) => Hs.styled(groups, h, {eye, key, few: head ? few : 0, yieldFn, ...(look ? {look: {...Hs.STYLE, ...Hs.WORN[key], ...look}} : {})})} : {})});
+      wear: (groups, h) => Hs.styled(groups, h, {eye, key, few: head || own ? few : 0, share: worn ? 0.004 : 0, yieldFn, ...(look ? {look: {...Hs.STYLE, ...Hs.WORN[key], ...look}} : {})})} : {})});
   };
   out.lines = H.linesOf(root);
   out.count = await H.countAll(THREE, root, out.lines, {...draw, yieldFn, lash: (o, index) => Br.shapeLashes(THREE, o, index, {drop}), fit: (worn || head) && fit});

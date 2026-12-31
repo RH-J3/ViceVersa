@@ -17,8 +17,9 @@ const LOOK = ['mmFin', 'mmDec', 'mmUv', 'mmFx', 'mmSpec', 'mmPrUv'];
 const lists = new WeakMap();
 let listed = 0;
 const own = (g, k) => g.userData.sgWas?.[k] || g.attributes[k];
-const pointVer = g => { const a = own(g, 'position'); let n = lists.get(a); if (!n) lists.set(a, n = ++listed); return n + '.' + a.version; };
-const lookVer = g => LOOK.concat('sgscalp').map(k => g.attributes[k]?.version ?? '').join('.');
+const listVer = a => { if (!a) return ''; let n = lists.get(a); if (!n) lists.set(a, n = ++listed); return n + '.' + (a.version ?? a.data?.version ?? ''); };
+const pointVer = g => listVer(own(g, 'position'));
+const lookVer = g => LOOK.concat('sgscalp', 'color').map(k => listVer(g.attributes[k])).join('.');
 const decOf = m => { const U = m?.userData?.mmFinPatched ? m.userData.mmU : null; return U ? {tex: U.mmDecOn.value ? U.mmDecTex.value : null, xf: U.mmDecXf.value} : null; };
 const decSig = d => (d ? (d.tex ? d.tex.uuid + ':' + d.tex.version + ':' + (d.tex.image ? 1 : 0) + ':' + [d.xf.x, d.xf.y, d.xf.z, d.xf.w].join() : 'look') : '');
 const prSig = P => (P ? P.mmPrTex.value.uuid + ':' + P.mmPrTex.value.version + ':' + (P.mmPrTex.value.image ? 1 : 0) + ':' + P.mmPrKind.value + ':' + P.mmPrXf.value.elements.join() + ':' + P.mmPrT.value.map(v => [v.x, v.y, v.z, v.w].join()).join() : '');
@@ -226,13 +227,13 @@ function hairOf(o, used) {
   const get = (at, i, out) => { out[0] = at.getX(i); out[1] = at.getY(i); out[2] = at.getZ(i); };
   const unit = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; v[0] /= l; v[1] /= l; v[2] /= l; return v; };
   const cross = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-  const tone = o.material?.uniforms?.sgTone?.value ?? 1, over = A.iO;
+  const open = !!dye && !cut && o.userData.sgHair === 'hair' && g.userData?.sgLong < 0.015, tone = (o.material?.uniforms?.sgTone?.value ?? 1) * (open ? 1.8 : 1), over = open ? null : A.iO;
   const S = new Float32Array(n * 6);
   for (let i = 0; i < n; i++) {
     const f = cut ? cut[i * 2] : i, l = cut ? cut[i * 2 + 1] : i;
     get(A.iA, f, a); get(A.iB, l, b); get(A.cA, f, ca); get(A.cB, l, cb);
     const lock = ramp && A.iR ? A.iR.getY(f) * 0.7 + (A.iR.getX(f) * 131.31 % 1) * 0.3 : 1;
-    strandColour(ca, A.iW.getZ(f), over ? over.getX(f) : 1, tone, dye, ramp, lock); strandColour(cb, A.iW.getW(l), over ? over.getY(l) : 1, tone, dye, ramp, lock);
+    strandColour(ca, open ? 1 : A.iW.getZ(f), over ? over.getX(f) : 1, tone, dye, ramp, lock); strandColour(cb, open ? 1 : A.iW.getW(l), over ? over.getY(l) : 1, tone, dye, ramp, lock);
     const d = unit([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), out = [(a[0] + b[0]) / 2 - c0.x, (a[1] + b[1]) / 2 - c0.y, (a[2] + b[2]) / 2 - c0.z];
     const side = unit(cross(d, out)), up = unit(cross(side, d)), wa = A.iW.getX(f) * wide * 0.5, wb = A.iW.getY(l) * wide * 0.5;
     for (let q = 0; q < 2; q++) for (let v = 0; v < 4; v++) {
@@ -399,8 +400,26 @@ function scalpOf(o) {
   if (!a) return null;
   const even = headOf(o)?.sgEven?.value > 0, out = new Float32Array(a.count);
   let some = false;
-  for (let i = 0; i < a.count; i++) { const v = a.getX(i); out[i] = even ? part((v - 0.08) / 0.92, 0.4, 1) : v; some ||= out[i] > 0; }
-  return some ? out : null;
+  const soft = even && headOf(o).sgCrop.value > 0.5;
+  for (let i = 0; i < a.count; i++) { const v = a.getX(i); out[i] = soft ? Math.max(0, (v - 0.08) / 0.92) : even ? part((v - 0.08) / 0.92, 0.4, 1) : v; some ||= out[i] > 0; }
+  return some ? (soft ? faded(o.geometry, out) : out) : null;
+}
+const FADE = 3, fades = new WeakMap();
+function faded(g, w) {
+  const ver = g.attributes.sgscalp.version, had = fades.get(g);
+  if (had?.ver === ver) return had.out;
+  const p = own(g, 'position'), ix = g.index, n = (ix || p).count, at = new Map(), id = new Uint32Array(p.count);
+  for (let i = 0; i < p.count; i++) { const k = `${Math.round(p.getX(i) * 1e4)},${Math.round(p.getY(i) * 1e4)},${Math.round(p.getZ(i) * 1e4)}`; if (!at.has(k)) at.set(k, at.size); id[i] = at.get(k); }
+  let v = new Float32Array(at.size);
+  for (let i = 0; i < w.length; i++) v[id[i]] = Math.max(v[id[i]], w[i]);
+  for (let turn = 0; turn < FADE; turn++) {
+    const sum = new Float32Array(v.length), all = new Float32Array(v.length);
+    for (let i = 0; i < n; i++) { const a = id[ix ? ix.getX(i) : i], j = i % 3 < 2 ? i + 1 : i - 2, b = id[ix ? ix.getX(j) : j]; sum[a] += v[b]; sum[b] += v[a]; all[a]++; all[b]++; }
+    v = v.map((x, i) => (all[i] ? 0.5 * x + 0.5 * sum[i] / all[i] : x));
+  }
+  const out = w.map((_, i) => part(v[id[i]], 0.4, 1));
+  fades.set(g, {ver, out});
+  return out;
 }
 
 function bake(o, out, push = 0, tuck = null, ways = null) {

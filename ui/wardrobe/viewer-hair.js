@@ -489,7 +489,7 @@ export function ribbonsOf(THREE, s, {shared, msaa = true, tier = 'web', phone = 
   }
   mesh.material.uniforms.sgHasOcc.value = O ? 1 : 0;
   if (slot === 'beard') mesh.material.uniforms.sgWidth.value *= 0.32;
-  if (slot === 'brows' && !on && lamps) { mesh.material.uniforms.sgTone.value = 0.6; mesh.material.uniforms.sgWidth.value *= 1.35; }
+  if (slot === 'brows' && !on && lamps) { mesh.material.uniforms.sgTone.value = bare && !person ? 1 : 0.6; mesh.material.uniforms.sgWidth.value *= bare && !person ? 0.4 : 1.35; }
   if (slot === 'brows' && on && lamps && !person) { mesh.material.uniforms.sgTone.value = 0.42; mesh.material.uniforms.sgWidth.value *= 0.45; }
   if (slot === 'brows' && !on && lamps && person) { mesh.material.uniforms.sgWidth.value *= 0.65; mesh.material.uniforms.sgKin.value = 0.0008; }
   if (slot === 'lashes') { mesh.material.uniforms.sgTone.value = 0.3; mesh.material.uniforms.sgLift.value = 0.0012; }

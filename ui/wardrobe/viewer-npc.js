@@ -139,6 +139,11 @@ export function lookId(npc) {
   return npc && !npc.own && !npc.mixed && typeof npc.id === 'string' && ID.test(npc.id) ? npc.id : '';
 }
 
+export function headPlaces(doc, who, id) {
+  const x = doc?.people?.[who]?.[id], key = Array.isArray(x) && !x[5] ? x[0] : id, form = doc?.shapes?.[who], to = form && placesOf(form.mean, form[key]);
+  return to ? {key, from: placesOf(form.mean, form.own), to} : {key, from: null, to: null};
+}
+
 export function charFor(player, npc) {
   if (!player || !npc?.base?.web) return null;
   return {...player, base: {web: npc.base.web, hd: npc.base.hd || null}, hair: npc.hair || null, layers: npc.layers || {}, npc: npc.id,

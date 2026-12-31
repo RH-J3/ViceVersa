@@ -377,9 +377,10 @@ export function insideOf(THREE, o, line) {
   if (map.matrixAutoUpdate !== false) map.updateMatrix?.();
   return i => { v.fromBufferAttribute(uv, i).applyMatrix3(map.matrix); return line(v.x, v.y); };
 }
-export function scalpShade(THREE, root, roots, {attr = 'sgscalp', near = SCALP.near, full = SCALP.full, crop = 0, fore = null, line = null, whole = false} = {}) {
+const CLOSE_NEAR = 0.0045;
+export function scalpShade(THREE, root, roots, {attr = 'sgscalp', near = SCALP.near, full = SCALP.full, crop = 0, fore = null, line = null, whole = false, shaved = null} = {}) {
   let hits = 0;
-  const soft = roots.filter(r => r.most < 1), n = roots.some(r => r.points.length), at = sown(soft.length ? roots.filter(r => !(r.most < 1)) : roots, near), thin = soft.length ? sown(soft.map(r => ({...r, scale: (r.scale ?? 1) / full})), near) : null, cap = soft.reduce((m, r) => Math.max(m, r.most), 0), laid = roots.filter(r => r.over && !crop).map(({over, scale = 1}) => ({points: over, scale: scale * over.step})), over = laid.length && sown(laid, 0.008);
+  const soft = roots.filter(r => r.most < 1), n = roots.some(r => r.points.length), at = sown(soft.length ? roots.filter(r => !(r.most < 1)) : roots, near), thin = soft.length ? sown(soft.map(r => ({...r, scale: (r.scale ?? 1) / full})), Math.min(near, CLOSE_NEAR)) : null, cap = soft.reduce((m, r) => Math.max(m, r.most), 0), laid = roots.filter(r => r.over && !crop).map(({over, scale = 1}) => ({points: over, scale: scale * over.step})), over = laid.length && sown(laid, 0.008);
   const v = new THREE.Vector3();
   root.traverse(o => {
     const a = o.isSkinnedMesh && o.geometry?.getAttribute(attr), p = o.geometry?.getAttribute('position');
@@ -393,8 +394,10 @@ export function scalpShade(THREE, root, roots, {attr = 'sgscalp', near = SCALP.n
         w = at(v.x, v.y, v.z);
       }
       part[i] = Math.min(1, w / full);
-      if (thin) part[i] = Math.max(part[i], cap * Math.min(1, thin(v.x, v.y, v.z)));
+      if (thin) { const t = Math.max(0, Math.min(1, (thin(v.x, v.y, v.z) - 0.6) / 0.4)); part[i] = Math.max(part[i], cap * t * t * (3 - 2 * t)); }
     }
+    const inside = shaved && part.some(x => x > 0) ? insideOf(THREE, o, shaved.line) : null;
+    if (inside) for (let i = 0; i < p.count; i++) part[i] = Math.max(part[i], shaved.by * THREE.MathUtils.smoothstep(inside(i), shaved.edge, shaved.edge + 0.014));
     if (crop || fore || over) covered(THREE, o, part, crop, fore, over, line, whole);
     for (let i = 0; i < p.count; i++) {
       const s = Math.round(255 * part[i]);

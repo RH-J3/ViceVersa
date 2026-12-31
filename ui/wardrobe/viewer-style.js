@@ -13,6 +13,8 @@ export const STYLE = Object.freeze({
 });
 
 export const WORN = Object.freeze({
+  '783a4d4785d8114c': {keep: [0, 1, 2, 3, 4, 5, 6, 7], aside: -1, open: 0.95, few: 5000},
+  '069280112fc48912': {brow: 0.041},
   '1f496f23cc8de840': {wave: [0.007, 0.095], lock: 0.55},
   '7888854832fe036d': {wave: [0.009, 0.12], lock: 0.55},
   '215335fe76cf7213': {wave: [0.011, 0.062], round: 0.9, locks: 420, lock: 0.5, full: 0.034},
@@ -20,7 +22,7 @@ export const WORN = Object.freeze({
   '3dde3871f802fa51': {wave: [0.012, 0.085], round: 0.9, locks: 420, lock: 0.5, full: 0.05, from: 0.05, to: -0.12},
   'ab0d25a16723552c': {wave: [0.008, 0.065], lock: 0.55},
   'dba56f30c792b3f4': {few: 200},
-  'ea1885aab2f4e2a3': {keep: [4]},
+  'ea1885aab2f4e2a3': {keep: [4], few: 6000},
   '2c16103bde9d60a6': {wave: [0.005, 0.10], bangs: 0.62},
   '73c4f48dea48b35b': {wave: [0.0075, 0.030], round: 1, locks: 260, lock: 0.8, start: 0.02},
   'aa495814bccb6db9': {wave: [0.010, 0.075], lock: 0.5, braid: [3]},
@@ -38,7 +40,8 @@ export const WORN = Object.freeze({
   'fdc5b01d776cb6ff': {drop: [0], curl: 0},
 });
 export const SHAVED = Object.freeze({'5839b4abae4b8300': 0.0018, own: 0.0018});
-export const UNDER = Object.freeze(['ae893a57', 'a16f66bc']);
+export const UNDER = Object.freeze(['ae893a57', 'a16f66bc', 'f002201b', '29c6bda7']);
+export const BARE = Object.freeze({cut: '8e45b3e6', under: ['ae893a57', '29c6bda7', '3b76e107', 'cce8414e']});
 export function shave(THREE, lines, index, left) {
   const v = new THREE.Vector3(), r = new THREE.Vector3();
   let n = 0;
@@ -64,7 +67,7 @@ const chance = n => { let x = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d); x = Math.im
 
 export const pieceOf = key => { const w = WORN[key]?.wave; return w && w[0] > 0.0045 ? w[1] / 7 : undefined; };
 
-export async function styled(groups, head, {eye, key = '', few = 0, yieldFn = async () => {}, look = {...STYLE, ...WORN[key]}} = {}) {
+export async function styled(groups, head, {eye, key = '', few = 0, share = 0, yieldFn = async () => {}, look = {...STYLE, ...WORN[key]}} = {}) {
   const out = {back: 0, parted: 0, cut: 0, locks: 0}, zc = eye[2] - 0.083, all = [], go = g => (look.side || {})[g] || 0;
   for (const g of look.drop || []) if (groups[g]) groups[g].length = 0;
   for (const g of look.twin || []) for (const s of (groups[g] || []).slice()) groups[g].push({...s, p: s.p.map((x, i) => (i % 3 ? x : -x))});
@@ -80,6 +83,7 @@ export async function styled(groups, head, {eye, key = '', few = 0, yieldFn = as
     s.id = i;
     if (i % 4000 === 3999) await yieldFn();
   }
+  if (look.aside) sweep(look.keep.flatMap(g => groups[g] || []), head, eye, zc, look);
   const face = [], ends = groups.map(() => -30);
   for (const s of all) { const mean = s.laid ? null : over(s, eye, zc, look); if (mean == null) continue; face.push([s, mean]); ends[s.of] += !s.to && s.p[s.p.length - 2] > eye[1] + look.short ? 1 : -1; }
   for (let i = 0; i < face.length; i++) {
@@ -93,8 +97,17 @@ export async function styled(groups, head, {eye, key = '', few = 0, yieldFn = as
   out.locks = await gather(hang, look, yieldFn);
   for (let i = 0; i < hang.length; i++) { spread(hang[i], head, eye, zc, look); if (i % 2000 === 1999) await yieldFn(); }
   for (const s of all) { delete s.l; delete s.id; delete s.lead; delete s.to; delete s.of; delete s.laid; }
-  if (few) { const pass = high => strays(groups, eye, zc, look.few || few, high); out.few = pass(0.06) + pass(0.069); out.last = () => pass(0.069); }
+  if (few) { const most = Math.max(look.few || few, share * groups.reduce((n, l) => n + l.length, 0)), pass = high => strays(groups, eye, zc, most, high); out.few = pass(0.06) + pass(0.069); out.last = () => pass(0.069); }
   return out;
+}
+
+function sweep(list, head, eye, zc, look) {
+  list.forEach((s, id) => {
+    const {p} = s, n = p.length / 3, l = new Float32Array(n), mean = over(s, eye, zc, look);
+    if (mean == null) return;
+    for (let k = 1; k < n; k++) l[k] = l[k - 1] + Math.hypot(p[k * 3] - p[k * 3 - 3], p[k * 3 + 1] - p[k * 3 - 2], p[k * 3 + 2] - p[k * 3 - 1]);
+    part({p, l, id}, mean, head, eye, zc, look, look.aside);
+  });
 }
 
 function strays(groups, eye, zc, few, high) {

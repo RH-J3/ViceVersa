@@ -34,7 +34,7 @@ function longOf(g) {
 function fuzzy(root) {
   const all = []; root.traverse(o => { if (o.isMesh && hairy(o) && files(o).userData.strands.slot === 'hair') all.push(files(o)); });
   const most = Math.max(0, ...all.map(longOf));
-  for (const g of all) { const l = longOf(g), is = l > 0.012 && l < 0.05 && most > 2 * l; if (!!g.userData.strands.fuzz !== is) { g.userData.strands.fuzz = is; picks.delete(g); } }
+  for (const g of all) { const l = longOf(g), is = l > 0.012 && l < 0.05 && most > 4 * l; if (!!g.userData.strands.fuzz !== is) { g.userData.strands.fuzz = is; picks.delete(g); } }
 }
 
 const OFF = 0.0005, rounded = new WeakMap(), CARRY = ['position', 'normal', 'uv', 'uv1', 'uv2', 'color'];
@@ -687,10 +687,12 @@ export function whoLight(made, renderer, look = {}) {
         const slide = rnd.x.mul(0.16).add(sin(P.y.mul(55).add(P.x.mul(130))).mul(0.012)), rough = float(0.32), soft = col.mul(inverseSqrt(max(lum(col), 1e-4))).toVar(), deep = rnd.y.mul(0.3).add(1).clamp(0.45, 1.4).toVar();
         const one = (l, c, back) => { const wrap = saturate(dot(nv, l).mul(0.5).add(0.5)), kk = sqrt(max(float(1).sub(dot(T, l).mul(dot(T, l))), 0)); return c.mul(strand(T, V, l, col, rough, slide, back).mul(W.hair).mul(rnd.z).add(soft.mul(mix(wrap.mul(wrap), kk, 0.33)).mul(0.07)).add(col.mul(wrap).mul(0.35))); };
         if (K) out.addAssign(one(key.l, key.c.mul(thru), float(0.5)));
-        for (const q of mine) out.addAssign(one(q.l, q.c.mul(0.5), W.behind));
+        const near = fine ? smoothstep(0, 0.55, dot(N, V)).toVar() : float(1);
+        for (const q of mine) out.addAssign(one(q.l, q.c.mul(near).mul(0.5), W.behind));
         out.addAssign(E0.mul(col.mul(0.8).add(soft.mul(0.05))));
         const R = reflect(V.negate(), nv), sky = made.pmrem(R, float(0.42), 'seen').rgb;
         out.addAssign(sky.mul(0.035).mul(open.mul(open)).mul(W.hair).mul(rnd.z).mul(pow(saturate(dot(nv, V)), 0.5)));
+        if (fine) out.mulAssign(near.mul(0.45).add(0.55));
         return vec4(out.mul(deep), fine ? cover : 1);
       }
       const n = N.toVar(), p1 = dFdx(P), p2 = dFdy(P), a1 = cross(p2, N), a2 = cross(N, p1), lean = (at, x) => { const u1 = dFdx(at), u2 = dFdy(at), t = a1.mul(u1.x).add(a2.mul(u2.x)), b = a1.mul(u1.y).add(a2.mul(u2.y)), k = inverseSqrt(max(max(dot(t, t), dot(b, b)), 1e-24)); return t.mul(k).mul(x.x).add(b.mul(k).mul(x.y)); };
