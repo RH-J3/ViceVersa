@@ -172,7 +172,7 @@
   }
   let early = null;
   const AHEAD_FOR = 150e3, AWAY = 'position:fixed;inset:0;width:100%;height:100%;z-index:-1;border:0;opacity:0;pointer-events:none;color-scheme:dark';
-  const aheadOff = () => { try { return !navigator.gpu || navigator.deviceMemory <= 4 || /[?&]vsahead=0/.test(location.search) || localStorage.getItem('vv-studio-ahead') === '0' || localStorage.getItem('vv-studio-gpu') === '0'; } catch { return true; } };
+  const aheadOff = () => { try { return !navigator.gpu || (navigator.deviceMemory <= 4 && !navigator.brave) || /[?&]vsahead=0/.test(location.search) || localStorage.getItem('vv-studio-ahead') === '0' || localStorage.getItem('vv-studio-gpu') === '0'; } catch { return true; } };
   let card = null;
   const drawn = () => (card ||= aheadOff() ? Promise.resolve(false) : navigator.gpu.requestAdapter({powerPreference: 'high-performance'}).then(a => !!a && !(a.info?.isFallbackAdapter ?? a.isFallbackAdapter) && !/swiftshader|llvmpipe|basic render/i.test([a.info?.architecture, a.info?.description, a.info?.device].join(' ')), () => false));
   async function shopLast() {
@@ -187,6 +187,7 @@
   function letGo() { tryOver(false); const e = early; early = null; if (e) { clearTimeout(e.timer); e.frame.remove(); } }
   async function ahead(what, place = '', box = null) {
     if (box && !fills(box) && !box.closest('[data-wdx-ahead]')) return;
+    if (what === 'car') outfitEnd();
     if (what === 'person' && !place) place = await shopLast();
     if (!await drawn()) return;
     if (early?.what === what && early.place === place) { clearTimeout(early.timer); early.timer = setTimeout(letGo, AHEAD_FOR); return; }
@@ -218,12 +219,13 @@
     soon = setTimeout(() => idle(() => { const tab = globalThis.SGExtrasHost?.S?.tab; if (tab === 'garage') ahead('car'); else if (tab === 'wardrobe') ahead('person'); else if (tab && !aheadOnce) { aheadOnce = true; ahead(lastWas()); } }), 250);
   }
   let tabWas = '';
-  setInterval(() => { if (trying && early?.frame.dataset.ahead === 'ready') tryOver(true); const tab = globalThis.SGExtrasHost?.S?.tab || ''; if (tab !== tabWas && !document.hidden) { tabWas = tab; if (set?.hid && tab === 'garage') outfitEnd(); next(); }
+  setInterval(() => { if (trying && early?.frame.dataset.ahead === 'ready') tryOver(true); const tab = globalThis.SGExtrasHost?.S?.tab || ''; if (tab !== tabWas && !document.hidden) { tabWas = tab; if (tab === 'garage') { outfitEnd(); if (early?.what === 'person') letGo(); } next(); }
     else if (early?.what === 'person' && early.frame.vvLoaded && !early.outfit && !early.used && tab && !document.hidden) { early.outfit = true; outfit(early); } }, 200);
   let outfitTimer = 0;
   const outfitEnd = () => { clearTimeout(outfitTimer); globalThis.SGExtrasHost?.outfitAheadEnd?.(); };
   const outfitGone = () => { outfitEnd(); if (early?.what === 'person') letGo(); };
   const outfit = e => idle(async () => {
+    if (early !== e || emb) return;
     if (innerWidth < 1200 || !matchMedia('(hover: hover)').matches) return;
     try {
       if (await globalThis.SGExtrasHost?.outfitAhead?.()) { clearTimeout(outfitTimer); outfitTimer = setTimeout(outfitGone, AHEAD_FOR); }
@@ -262,8 +264,9 @@
   const wake = f => { f.removeAttribute('data-ahead'); f.removeAttribute('aria-hidden'); f.contentWindow?.vvWanted?.(); };
 
   async function embed(kind = 'car') {
-    if (set?.hid) outfitEnd();
     unembed();
+    if (kind === 'car') { outfitEnd(); if (early && early.what !== 'car') letGo(); }
+    else if (set?.hid) outfitEnd();
     const me = emb = {frame: null, focus: document.activeElement}, had = kind === 'car' && document.querySelector('.st .st-view') && !popUp() ? takeEarly('car') : null;
     me.frame = had || document.createElement('iframe');
     if (!had) try {
@@ -346,7 +349,7 @@
     me.frame.title = 'Vice Studio';
     me.frame.tabIndex = -1;
     me.frame.setAttribute('aria-hidden', 'true');
-    me.frame.setAttribute('style', (full ? 'position:fixed;z-index:0;' : 'position:absolute;') + 'inset:0;width:100%;height:100%;border:0;pointer-events:none;color-scheme:dark;background:none;opacity:0');
+    me.frame.setAttribute('style', (full ? 'position:fixed;z-index:1;background:#0b0807;' : 'position:absolute;background:none;') + 'inset:0;width:100%;height:100%;border:0;pointer-events:none;color-scheme:dark;opacity:0');
     if (!had) try { const html = await pageOf('stage', 'person', false, place); if (set !== me) return; me.frame.srcdoc = html; } catch (e) { console.error('Vice Studio', e); if (set === me) stageGone(); return; }
     try { viewer.vvRest?.(true); me.held = true; } catch {  }
     let loads = had?.vvLoaded ? 1 : 0;

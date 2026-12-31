@@ -11,9 +11,10 @@
   const envOf = env => env || (typeof globalThis !== 'undefined' ? globalThis : {});
   const storeOf = env => { try { return envOf(env).localStorage || null; } catch { return null; } };
 
+  const memOf = n => n.brave ? NaN : Number(n.deviceMemory);
   function lowEnd(env) {
     const e = envOf(env), n = e.navigator || {}, c = n.connection;
-    const mem = Number(n.deviceMemory);
+    const mem = memOf(n);
     if (Number.isFinite(mem) && mem > 0 && mem <= 4) return true;
     if (c && (c.saveData || /(?:^|-)(?:2g|3g)$/.test(String(c.effectiveType || '')))) return true;
     try { return typeof e.matchMedia === 'function' && e.matchMedia('(max-width: 720px), (pointer: coarse)').matches; } catch { return false; }
@@ -24,7 +25,7 @@
   function current({store = storeOf(), env} = {}) { return picked(store) || (lowEnd(env) ? 'simple' : 'web'); }
   const PEOPLE = 'sg-3d-people';
   const shortOf = env => {
-    const e = envOf(env), n = e.navigator || {}, c = n.connection, mem = Number(n.deviceMemory);
+    const e = envOf(env), n = e.navigator || {}, c = n.connection, mem = memOf(n);
     return (Number.isFinite(mem) && mem > 0 && mem <= 3) || !!(c && (c.saveData || /(?:^|-)(?:2g|3g)$/.test(String(c.effectiveType || ''))));
   };
   const isPeople = kind => kind === 'people' || kind === 'wardrobe';

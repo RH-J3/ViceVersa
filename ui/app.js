@@ -6626,7 +6626,7 @@
     window.SGExtras3D.hidden();
     return true;
   }
-  const nw3Free = () => !(NW3.root || NW3.run || NW3.edit || !nw3On() || !slotOf(S.slot) || S.items[S.slot]?.failed || /^#wdx=/i.test(location.hash) || main.querySelector('[data-wdx-host]') || m3dPeople() === 'simple');
+  const nw3Free = () => !(S.tab === 'garage' || document.querySelector('.st .st-view, .vv-sn-frame') || NW3.root || NW3.run || NW3.edit || !nw3On() || !slotOf(S.slot) || S.items[S.slot]?.failed || /^#wdx=/i.test(location.hash) || main.querySelector('[data-wdx-host]') || m3dPeople() === 'simple');
   async function nw3Ahead() {
     if (!nw3Free()) return false;
     try { if (JSON.parse(localStorage.getItem('sg-wdx-prefs') || '{}').quick) return false; } catch {}
@@ -20241,6 +20241,8 @@
     if (!d) return 'wait';
     if (d.failed) return null;
     const words = mmHqWords(file, car, d);
+    const others = words.filter(w => !d.optCat.has(w) && !stLightKind(w)).map(w => mmHqDonor(file, car, w)).filter(m => m && m !== car.model).map(mmHqCar).filter(Boolean);
+    if (others.filter(x => !mmHqData(x)).length) return 'wait';
     const pieces = [], hidden = [], missing = [], geo = d.parts.partGeometry || {};
     const taken = new Set();
     for (const w of words) {
@@ -23601,10 +23603,13 @@
     if (!s || GE_SOON.has(key) || !mmHqOn() || navigator.connection?.saveData) return;
     GE_SOON.add(key);
     mmHqIndex();
-    for (let i = 0; i < 40; i++) {
-      const G = S.garage[s.file], car = G && !G.failed && !G.problem && geCars(s, gaPlan(s.file)).find(c => c.id === id), hq = car ? mmHqSpec(s.file, car) : null;
+    let body = '';
+    for (let i = 0; i < 100; i++) {
+      const G = S.garage[s.file], car = G && !G.failed && !G.problem && geCars(s, gaPlan(s.file)).find(c => c.id === id), own = car && !body ? mmHqCar(car.model) : null, hq = car ? mmHqSpec(s.file, car) : null;
+      if (own) fetch(body = `mm-hq/${own}.glb`).then(r => r.arrayBuffer()).catch(() => {});
       if (hq === 'wait') { await new Promise(r => setTimeout(r, 100)); continue; }
-      if (hq) await Promise.all([...new Set([hq.body, ...(hq.pieces || []).flatMap(p => [p.src, p.skin])].map(x => x?.url).filter(Boolean))].map(u => fetch(u).then(r => r.arrayBuffer()).catch(() => {})));
+      const L = hq?.look, late = L ? [...(L.prints || []).map(p => p.img), ...Object.values(L.surf || {}), L.tyreZones && 'tyrezones.json'].filter(Boolean).map(x => 'mm-hq/' + x) : [];
+      if (hq) await Promise.all([...new Set([hq.body, ...(hq.pieces || []).flatMap(p => [p.src, p.skin])].map(x => x?.url).concat(late).filter(Boolean))].map(u => fetch(u).then(r => r.arrayBuffer()).catch(() => {})));
       return;
     }
     GE_SOON.delete(key);
@@ -23614,6 +23619,7 @@
     clearTimeout(geSoonAt);
     if (b) geSoonAt = setTimeout(() => geSoon(b.dataset.car).catch(() => {}), 90);
   });
+  document.addEventListener('click', e => { const b = e.target?.closest?.('[data-act="ge-open"][data-car]'); if (b) { window.SGExtras3D?.ahead?.('car'); geSoon(b.dataset.car).catch(() => {}); } }, true);
   async function geMount() {
     const host = main.querySelector('[data-ge3d-host]'), stOn = !!main.querySelector('.st');
     document.body.classList.toggle('st-open', stOn);

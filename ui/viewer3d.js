@@ -350,6 +350,7 @@ const HIGHLIGHT = new THREE.Color(0.22, 0.42, 1);
 
 const LEG = '64b4d967', FEET = new Set(['bf1f8f5f', '6593dc29']);
 const bitsFor = (x, layer) => (x.hides || []).filter(h => Array.isArray(h) && h[0] === layer).reduce((n, h) => n + [...String(h[1])].reduce((k, c) => k + [0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4][parseInt(c, 16) || 0], 0), 0);
+export const apart = (x, own) => !!x.under || (!!own.under && !!x.thin);
 export function underLeg(x, own, layer) {
   if (!x.layer || !((layer === LEG && FEET.has(x.layer)) || (x.layer === LEG && FEET.has(layer)))) return false;
   const theirs = bitsFor(x, layer), mine = bitsFor(own, x.layer);
@@ -797,7 +798,7 @@ export class Viewer {
         const all = U.sgAll, keep = g.index.array, reg = g.getAttribute('color_1');
         const show = o.userData.sgShow instanceof Uint8Array && o.userData.sgShow.length === (g.getAttribute('position')?.count ?? -1) ? o.userData.sgShow : null;
         o.userData.sgHide = null;
-        const masks = layer && reg && !o.userData.sgNoMask ? owners.filter(x => x !== own && !underLeg(x, own, layer)).flatMap(x => (x.hides || []).filter(h => Array.isArray(h) && h[0] === layer).map(h => h[1])) : [];
+        const masks = layer && reg && !o.userData.sgNoMask ? owners.filter(x => x !== own && !(own.root !== this.base?.root && apart(x, own)) && !underLeg(x, own, layer)).flatMap(x => (x.hides || []).filter(h => Array.isArray(h) && h[0] === layer).map(h => h[1])) : [];
         const cov = o.userData.sgCover instanceof Uint8Array && o.userData.sgCover.length === (g.getAttribute('position')?.count ?? -1) ? o.userData.sgCover : null;
         const out = o.userData.sgOut instanceof Uint8Array && o.userData.sgOut.length === (g.getAttribute('position')?.count ?? -1) ? o.userData.sgOut : null;
         o.visible = o.userData.sgHidden !== true;
@@ -2111,6 +2112,7 @@ export class Showroom extends Viewer {
     return car;
   }
   async loadHQ({body, pieces = [], hidden = [], paint = null, look = null, extras = [], extrasRef = []} = {}, {onProgress, signal, keepView = false, wide = false} = {}) {
+    if (look?.car) carMatsLoad();
     if (!body) throw new ModelError('none');
     const srcs = [body, ...pieces.map(p => p.src)];
     const got = new Array(srcs.length).fill(0), total = srcs.reduce((a, s) => a + (s.size || 0), 0);
@@ -2190,6 +2192,7 @@ export class Showroom extends Viewer {
       try { await this.mmLoadRimZones(b, look, signal); }
       catch (e) { disposeTree(car); throw e; }
     }
+    if (look?.car && CARMATS.state === 'idle') await Promise.race([carMatsLoad(), new Promise(r => setTimeout(r, 2500))]);
     if (extras.length) {
       try { await this.mmAddLooks(car, b, extras, extrasRef, signal); }
       catch (e) { if (e?.name === 'AbortError' || signal?.aborted) { disposeTree(car); throw e; } }
@@ -2949,7 +2952,8 @@ export class Showroom extends Viewer {
   mmFitWheels(car, look) {
     const fit = look?.fit || {}, fx = Array.isArray(look?.fx) ? look.fx : [];
     const rimFac = look?.rimFac || {};
-    if (!fx.length && !fit.f?.rideHeight && !fit.r?.rideHeight && !rimFac.front && !rimFac.rear) return;
+    const own = c => { let n = null; car.traverse(o => { if (!n && o.name === `wheel_${c}_stock_tyre`) n = o; }); return n && !n.visible ? n : null; };
+    if (!fx.length && !fit.f?.rideHeight && !fit.r?.rideHeight && !rimFac.front && !rimFac.rear && !['lf', 'lr'].some(own)) return;
     const body = car.children[0];
     if (!body) return;
     car.updateMatrixWorld(true);
@@ -2998,10 +3002,16 @@ export class Showroom extends Viewer {
       });
       return b;
     };
+    const boxOf = (frame, root) => {
+      const fi = M().copy(frame.matrixWorld).invert(), b = new THREE.Box3(), t = new THREE.Box3();
+      root.updateWorldMatrix(true, true);
+      root.traverse(o => { if (!o.isMesh || !o.geometry) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); b.union(t.copy(o.geometry.boundingBox).applyMatrix4(M().multiplyMatrices(fi, o.matrixWorld))); });
+      return b;
+    };
     for (const {c, w} of wheels) {
       const axle = c[1] === 'f' ? 'front' : 'rear', mine = fx.filter(x => x && (x.axle === 'both' || x.axle === axle) && Number.isFinite(+x.value));
-      const fac = +rimFac[axle] || 0;
-      if (!mine.length && !fac) continue;
+      const fac = +rimFac[axle] || 0, stock = own(c);
+      if (!mine.length && !fac && !stock) continue;
       const ws = w.getWorldScale(V());
       let tb = boxIn(w, [w], isTyre);
       if (tb.isEmpty()) tb = boxIn(w, [w]);
@@ -3011,7 +3021,9 @@ export class Showroom extends Viewer {
       const rims = w.children.filter(o => o.visible && (o.name === `wheel_${c}_stock_rim` || o.userData.mmSwapRim));
       const rb = rims.length ? boxIn(w, rims) : new THREE.Box3();
       const rim0 = rb.isEmpty() ? 0 : Math.max(rb.max.y - rb.min.y, rb.max.z - rb.min.z) / 2 * Math.abs(ws.y);
-      let width = w0, radius = r0, spacing = 0, camber = 0, rimOffset = 0, rs = 1, ratioD = 0, ratio = fac;
+      const sb = stock ? boxOf(w, stock).getSize(V()) : null, fits = sb && sb.x > 0.01 && Math.max(sb.y, sb.z) > 0.02;
+      const wS = fits ? sb.x * Math.abs(ws.x) : w0, rS = fits ? Math.max(sb.y, sb.z) / 2 * Math.abs(ws.y) : r0;
+      let width = wS, radius = rS, spacing = 0, camber = 0, rimOffset = 0, rs = 1, ratioD = 0, ratio = fac;
       for (const x of mine) if (x.abs) { if (x.property === 'width') width = +x.value; else if (x.property === 'radius') radius = +x.value; }
       for (const x of mine) {
         const v = +x.value, d = v - (+x.factory || 0);
@@ -3028,12 +3040,14 @@ export class Showroom extends Viewer {
       }
       width = Math.max(0.01, width); radius = Math.max(0.02, radius);
       if (rim0 && ratio > 0.2 && ratio < 1) rs *= ratio * r0 / rim0;
+      else if (rim0) rs *= r0 / rS;
       if (!rim0) rs = 1;
       else { rs += ratioD * r0 / rim0; if (rs !== 1) rs = Math.max(0.01, Math.min(rs, 0.98 * r0 / rim0)); }
       const pos = V().setFromMatrixPosition(w.matrixWorld).applyMatrix4(inv), side = Math.abs(pos.x) < 0.02 ? 0 : Math.sign(pos.x);
       const T = (x, y, z) => M().makeTranslation(x, y, z);
-      if (rs !== 1 || rimOffset) {
-        const m = T(side * rimOffset, 0, 0).multiply(T(pos.x, pos.y, pos.z)).multiply(M().makeScale(1, rs, rs)).multiply(T(-pos.x, -pos.y, -pos.z));
+      const rx = w0 / wS;
+      if (rs !== 1 || rx !== 1 || rimOffset) {
+        const m = T(side * rimOffset, 0, 0).multiply(T(pos.x, pos.y, pos.z)).multiply(M().makeScale(rx, rs, rs)).multiply(T(-pos.x, -pos.y, -pos.z));
         for (const r of rims) put(r, m);
       }
       if (rs !== 1 && rim0 > 0 && rim0 < r0) {

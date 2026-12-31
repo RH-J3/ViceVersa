@@ -44,8 +44,8 @@ const PLACES = {
   workshop: {bg: 0x06070c, own: true, box: SHOP, door: SHOP_DOOR, fov: 43, env: 0.78, exp: 1, hot: 0},
   cove: {hdr: 'studio', bg: 0x172640, amb: .35, env: 1.04, exp: 1, hot: 0},
   emerald: {bg: 0x031513, hdr: 'studio', amb: 0.14, env: 0.93, exp: 0.88, hot: 0},
-  'garage-sunset': {garage: 'sunset'}, 'garage-night': {garage: 'night'}, 'garage-day': {garage: 'day'},
-  studio: {bg: 0x050608, hdr: 'studio', amb: 0.3}, neon: {bg: 0x030208, hdr: 'studio', amb: 0.12, env: 0.41, exp: 0.95, hot: 0}, sunset: {hdr: 'sunset'}};
+  'garage-sunset': {garage: 'sunset', cap: 1.2}, 'garage-night': {garage: 'night', cap: 1.2}, 'garage-day': {garage: 'day', cap: 1.2},
+  studio: {bg: 0x050608, hdr: 'studio', amb: 0.3, cap: 1.5}, neon: {bg: 0x030208, hdr: 'studio', amb: 0.12, env: 0.41, exp: 0.95, hot: 0}, sunset: {hdr: 'sunset', hot: 0, env: 0.4, cap: 2, sat: 0.5}};
 const ownRoom = p => p.startsWith('own-');
 const PLACE_NAME = {workshop: 'Night workshop', cove: 'Bahia House', emerald: 'Emerald hall', 'garage-sunset': 'Coastal dusk', 'garage-night': 'City night', 'garage-day': 'Bay daylight', studio: 'Photo studio', neon: 'Neon night', sunset: 'Open sunset'};
 const TOD = {
@@ -54,7 +54,7 @@ const TOD = {
   night: {zen: 0x01020a, mid: 0x0b0a2a, hor: 0x2a1d5a, low: 0x03040a, sun: 0x9fb4ff, dir: [0.7, 0.5, 0.5], glow: 0.06, sunI: 0, sunC: 0xffffff,
     strip: 0xe6efff, stripI: 6.5, city: 0x0a0b18, face: 0, win: 4.5, cove: 0x00d8ff, coveI: 4, amb: 0.16, fill: 0.35, sky: 0x93a4ff, gnd: 0x14142a, top: 0.9, palm: 0x020305, line: 0xff2eaa, lineI: 6},
   day: {zen: 0x1f5fc8, mid: 0x86b6f0, hor: 0xcfe6ff, low: 0x5d86a8, sun: 0xfff6e4, dir: [0.62, 0.62, 0.48], glow: 0.7, sunI: 3.4, sunC: 0xfff3e0,
-    strip: 0xffffff, stripI: 3, city: 0x9fb0c6, face: 0.35, win: 0, cove: 0xffffff, coveI: 0.6, amb: 0.6, fill: 1.5, sky: 0xdfeaff, gnd: 0x8a8478, top: 0, palm: 0x24451f, line: 0xffffff, lineI: 0.5}};
+    strip: 0xffffff, stripI: 3, city: 0x9fb0c6, face: 0.35, win: 0, cove: 0xffffff, coveI: 0.6, amb: 0.6, fill: 1.5, sky: 0xdfeaff, gnd: 0x8a8478, top: 0, palm: 0x55503f, line: 0xffffff, lineI: 0.5}};
 
 const LEVELS = {
   lite: {name: 'Lite', fx: {gi: false, ssr: false, bloom: true, aa: true}, low: 0.5, px: 620e3, turn: 430e3, mirror: 0.34, area: false, shadow: 1024, envSize: 256, env: 1.35, envEvery: 6},
@@ -276,7 +276,8 @@ async function start() {
   buildStage();
   const pick = store.get('pick'), kept = store.get('level');
   S.pick = LEVELS[QS.get('level')] ? QS.get('level') : LEVELS[pick] ? pick : 'auto';
-  setLevel(S.pick !== 'auto' ? S.pick : LEVELS[kept] ? kept : guess);
+  setLevel(S.pick !== 'auto' ? S.pick : LEVELS[kept] && guess !== 'full' ? kept : guess);
+  S.guess = guess;
   if (S.level === 'full') { S.res = 1.5; $('fx-res').value = '1.5'; }
   if (STUDIO) {
     S.place = 'workshop';
@@ -400,6 +401,7 @@ function buildStage() {
   stage.key.shadow.bias = -0.0003;
   stage.key.shadow.normalBias = 0.02;
   scene.add(stage.key, stage.key.target);
+  stage.catcher.material.lightsNode = THREE.TSL.lights([stage.key]);
   stage.soft = new THREE.Group();
   const panel = (w, h, k, x, y, z, light) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), lamp(0xffffff, k));
@@ -550,6 +552,7 @@ function palmTexture(seed) {
     const u = i / 260, x = W / 2 + lean * u * u, y = H - (H - top[1]) * u;
     g.beginPath(); g.arc(x, y, 13 - 6 * u, 0, 7); g.fill();
   }
+  g.strokeStyle = '#26b735';
   for (let f = 0; f < 15; f++) {
     const ang = -Math.PI * (0.02 + (f / 14) * 0.96) + (r() - 0.5) * 0.18, len = 170 + r() * 80, droop = 90 + r() * 110;
     let px = top[0], py = top[1];
@@ -1107,7 +1110,7 @@ function ownStep() {
   if (S.focus) { const way = camera.getWorldDirection(V3(0, 0, 0)); S.focus.set(Math.max(0.5, ...points.map(p => p.sub(camera.position).dot(way))) + 0.12, PLACES[S.place].open, camera.fov); }
   R.who.many(S.sharp || S.exporting ? S.level === 'lite' ? 3 : 9 : {lite: 1, balanced: 3}[S.level] || 5, camera);
   { const t = performance.now(); if (R.air) R.air.drift.value += Math.min(t - (R.at || t), 50) * 4e-6; R.at = t; }
-  drawMirror(R, renderer, scene, camera, {scale: (S.sharp ? Math.max(LEVELS[S.level].mirror, 0.6) : LEVELS[S.level].mirror) * (S.up ? S.scale || 1 : 1), few: S.level === 'lite', smooth: S.fx.aa && !!R.whole, ...drawnSize()});
+  drawMirror(R, renderer, scene, camera, {scale: (S.sharp ? Math.max(LEVELS[S.level].mirror, 0.6) : LEVELS[S.level].mirror) * (S.up ? S.scale || 1 : 1), few: S.level === 'lite', smooth: S.fx.aa && !!R.whole, like: QS.get('mirror') !== 'own' && pipeline ? S.main : null, ...drawnSize()});
 }
 function neonRows(inv) {
   let at = null; const hubs = [], rows = [];
@@ -1240,7 +1243,7 @@ async function toPlace(place, request) {
     envRT ||= pmrem.fromScene(new THREE.Scene(), 0, 0.1, 10, {size: 256});
     scene.background = tex;
     scene.environment = tex;
-    scene.environmentIntensity = 1.0;
+    scene.environmentIntensity = P.env;
     stage.sky = new GroundedSkybox(tex, 12, 120);
     stage.sky.position.y = 12 - 0.01;
     scene.add(stage.sky);
@@ -1281,6 +1284,8 @@ async function toPlace(place, request) {
   coatHot.value = S.light === 'photo' ? 0 : P.hot ?? 5;
   flakeKeep.value = P.from ? 0 : flakeKept;
   lampX.value = S.light === 'photo' ? LAMP_PHOTO : 1;
+  envCap.value = S.light === 'photo' ? 1000 : P.cap ?? 1000;
+  envSat.value = S.light === 'photo' ? 1 : P.sat ?? 1;
   if (S.aces) renderer.toneMappingExposure = (P.exp ?? 1.18) * TONES[S.tone].exp;
   else renderer.toneMappingExposure = {'garage-day': Number(QS.get('exp')) || 1.15, 'garage-sunset': 1.05, 'garage-night': 1.15}[place] || (place === 'emerald' ? 1.12 : 1.25);
   fitShadow();
@@ -1302,6 +1307,7 @@ function catcherOn() { stage.catcher.visible = S.place === 'sunset' || (S.place 
 function lightMap(quick) {
   mark('lightMap' + (quick ? ' quick' : ''));
   const P = PLACES[S.place], size = quick ? 256 : LEVELS[S.level].envSize;
+  if (S.place === 'sunset') for (const n of [stage.glassEnv, stage.coatEnv]) if (n && scene.environment) n.value = scene.environment;
   if (!pmrem || S.place === 'sunset' || (S.photo && ptReady)) return;
   const bg = scene.background, fog = scene.fog, bi = scene.backgroundIntensity, T = P.garage ? TOD[P.garage] : null;
   const fm = stage.floor.material, gm = stage.gFloor?.material;
@@ -1311,7 +1317,7 @@ function lightMap(quick) {
   const caught = stage.catcher.visible;
   subjects.visible = false; beamsOn(false); stage.blob.visible = false; if (S.place === 'workshop') stage.catcher.visible = false;
   stage.floor.material = stage.plain; if (stage.gFloor) stage.gFloor.material = BAKE.live ? stage.gPlain : stage.plain;
-  scene.fog = null;
+  if (!S.own) scene.fog = null;
   if (hdr.studio && !P.own) { scene.environment = hdr.studio; scene.environmentIntensity = T ? T.amb : P.amb; }
   if (S.place !== 'cove' && !P.own && !T && hdr.studio) { scene.background = hdr.studio; scene.backgroundIntensity = P.amb; }
   try {
@@ -1381,7 +1387,7 @@ function buildPipeline() {
   const old = S.fxChain || [], chain = S.fxChain = [], own = x => (chain.push(x), x);
   const up = S.up = upOn(), scaled = S.scaled = [], at = (x, base = 1, soft = 1) => (scaled.push([x, base, soft]), x);
   S.vx = null;
-  const sp = own(at(pass(scene, camera)));
+  const sp = S.main = own(at(pass(scene, camera)));
   const room = S.pipeRoom = S.own;
   const vx = S.fx.gi && vxCan() && !room, bounce = S.fx.gi && !vx && !room, contact = LEVELS[S.level].ao && (!S.fx.gi || vx) && QS.get('ao') !== '0', mirrored = S.fx.ssr && !room, every = QS.get('mrt') === 'all';
   const parts = {output, velocity};
@@ -1434,7 +1440,8 @@ function buildPipeline() {
       return sum.div(w);
     })();
     const vs = own(at(picture(vsoft), L.vx || 1, SOFT));
-    sp.contextNode = builtinGIContext(vs.sample(screenUV).a, vs.sample(screenUV).rgb);
+    const above = step(0, THREE.TSL.cameraPosition.y);
+    sp.contextNode = builtinGIContext(mix(float(1), vs.sample(screenUV).a, above), vs.sample(screenUV).rgb.mul(above));
     if (QS.get('show') === 'vxgi') S.showNode = vs.rgb;
     if (QS.get('show') === 'vxraw') S.showNode = giT;
     if (QS.get('show') === 'vxao') S.showNode = vec3(vs.a);
@@ -1599,14 +1606,15 @@ function roomDir(dir) {
   const hit = positionWorld.add(d.mul(max(min(far.x, min(far.y, far.z)), 0))).sub(roomEye);
   return mix(d, normalize(hit), roomBox);
 }
-const envDim = uniform(1);
+const envDim = uniform(1), envCap = uniform(1000), envSat = uniform(1);
 class RoomEnv extends THREE.Node {
   static get type() { return 'ViceRoomEnv'; }
   constructor() { super('vec3'); this.made = new Set(); }
   setup(b) {
     const n = pmremTexture(scene.environment || envRT.texture, roomDir(b.context.getUV(this, b)), b.context.getTextureLevel(this));
     this.made.add(n);
-    return n.mul(envDim);
+    const c = n.min(vec3(envCap));
+    return mix(vec3(c.dot(vec3(0.2126, 0.7152, 0.0722))), c, envSat).mul(envDim);
   }
   sync() {
     const t = scene.environment || envRT?.texture;
@@ -1634,7 +1642,7 @@ function hotOf(coat, coatRough) {
   stage.coatEnv ||= pmremTexture(envRT.texture, roomDir(reflectVector), float(0.02));
   const fres = pow(float(1).sub(saturate(dot(normalView, positionViewDirection))), 5).mul(0.96).add(0.04);
   const over = max(stage.coatEnv.rgb.sub(1), vec3(0)).min(vec3(12));
-  return over.mul(fres).mul(coatHot).mul(coat).mul(float(1).sub(smoothstep(0.03, 0.3, coatRough)));
+  return over.mul(fres).mul(coatHot).min(vec3(0.5)).mul(coat).mul(float(1).sub(smoothstep(0.03, 0.3, coatRough)));
 }
 const made = new WeakMap();
 function finishOf(m, f, rgb) {
@@ -2411,16 +2419,39 @@ async function buildAlongside(root, say0 = 'Building the model…') {
   if (root === scene) builtMats = new WeakSet();
   const mine = new WeakSet();
   root.traverse(x => { mine.add(x); if (x.isMesh && x.frustumCulled) { x.frustumCulled = false; culled.push(x); } });
-  pipes.got = list; pipes.mine = mine; pipes.quads = root === scene && QS.get('asyncfx') !== '0';
-  const rt = renderer.getRenderTarget();
-  offscreen ||= new THREE.RenderTarget(4, 4);
-  renderer.setRenderTarget(offscreen);
-  const nf = renderer._nodes?.nodeFrame;
-  if (nf) nf.frameId++;
-  try { draw(); root.traverseVisible(x => { if (x.isMesh) for (const m of [].concat(x.material)) if (m) builtMats.add(m); }); }
+  const fresh = [];
+  if (root !== scene && QS.get('steps') !== '0') root.traverseVisible(x => { if (x.isMesh && x.layers.mask && [].concat(x.material).some(m => m && !builtMats.has(m))) fresh.push([x, x.layers.mask]); });
+  const drawOnce = () => {
+    const rt = renderer.getRenderTarget(), nf = renderer._nodes?.nodeFrame;
+    pipes.got = list; pipes.mine = mine; pipes.quads = root === scene && QS.get('asyncfx') !== '0';
+    offscreen ||= new THREE.RenderTarget(4, 4);
+    renderer.setRenderTarget(offscreen);
+    if (nf) nf.frameId++;
+    try { draw(); } finally { renderer.setRenderTarget(rt); pipes.got = pipes.mine = null; pipes.quads = false; }
+  };
+  try {
+    if (fresh.length > 12) {
+      pipes.wait++;
+      const was = pipes.done; let free;
+      pipes.done = Promise.all([was, new Promise(r => { free = r; })]).then(() => {});
+      try {
+        for (const [x] of fresh) x.layers.mask = 0;
+        for (let i = 0, n = 4; i < fresh.length;) {
+          const t = performance.now(), part = fresh.slice(i, i + n);
+          for (const [x, mask] of part) x.layers.mask = mask;
+          drawOnce();
+          i += part.length;
+          n = Math.max(2, Math.min(40, Math.round(part.length * 32 / Math.max(4, performance.now() - t))));
+          await new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
+        }
+      } finally { for (const [x, mask] of fresh) x.layers.mask = mask; pipes.wait--; free(); }
+    }
+    else drawOnce();
+    root.traverseVisible(x => { if (x.isMesh) for (const m of [].concat(x.material)) if (m) builtMats.add(m); });
+  }
   catch (e) { console.warn('Vice Studio: drawing on as before:', e); }
-  finally { renderer.setRenderTarget(rt); pipes.got = pipes.mine = null; pipes.quads = false; for (const x of culled) x.frustumCulled = true; }
-  if (!list.length) return 0;
+  finally { for (const x of culled) x.frustumCulled = true; }
+  if (!list.length) { if (!pipes.wait && pipes.resize) { pipes.resize = false; resize(); } return 0; }
   let done = 0, over = false, freed;
   const n = list.length, say = () => { if (!over && say0) msg(say0 + ' ' + Math.round(done / n * 100) + '%'); };
   const late = () => { if (over) { shadowSum = NaN; restartAA(); poke(); } };
@@ -2613,6 +2644,8 @@ async function takeLive(kind, o = {}) {
     got = await take(v, o.fit);
     if (!got || (o.fit && v.vvAway?.())) return false;
     if (kind === 'car' && await arrived(got.late, 1500)) got = await take(v);
+    for (let i = 0; kind === 'car' && got && i < 3 && !v.vvBusy && fingerprint(v) !== got.print; i++) got = await take(v);
+    if (!got) return false;
   } catch (e) {
     console.warn('Vice Studio: straight copy not possible, using a file instead:', e);
     if (!B.copy) return false;
@@ -3578,7 +3611,7 @@ async function photoOff() {
   photoPrep(false);
   $('sn-photo').setAttribute('aria-pressed', 'false');
   $('sn-save-picture').disabled = true;
-  if (S.place === 'sunset') { stage.floor.visible = false; stage.catcher.visible = true; scene.environment = hdr.sunset; scene.environmentIntensity = 1; }
+  if (S.place === 'sunset') { stage.floor.visible = false; stage.catcher.visible = true; scene.environment = hdr.sunset; scene.environmentIntensity = PLACES.sunset.env; }
   lightMap();
   poke();
 }
@@ -3698,9 +3731,9 @@ function frameBody(now) {
     if (S.auto && !S.photo) {
       S.slow = S.ms > 26 ? S.slow + 1 : 0; S.fast = S.ms < 15 ? S.fast + 1 : 0;
       if (S.slow >= 3 && S.dyn > 0.7) { S.dyn = Math.max(0.7, S.dyn - 0.15); S.slow = 0; resize(); }
-      else if (S.slow >= 4 && S.pick === 'auto' && DOWN[S.level]) {
+      else if (S.slow >= 4 && S.pick === 'auto' && DOWN[S.level] && !(S.guess === 'full' && S.level === 'balanced')) {
         const to = DOWN[S.level];
-        store.set('level', to);
+        if (S.guess !== 'full') store.set('level', to);
         setLevel(to, 'Switched to ' + LEVELS[to].name + ' to keep it smooth on this computer.');
         $('fx-level').value = 'auto';
       }

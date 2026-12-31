@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {Fn, Loop, attribute, uniform, texture, texture3D, textureLoad, pmremTexture, positionGeometry, cameraPosition, screenUV, screenCoordinate, uv, getViewPosition,
   context, vec2, vec3, vec4, ivec2, float, int, mix, dot, cross, normalize, reflect, max, min, abs, pow, exp, exp2, log2, sqrt, inverseSqrt, length, fract,
-  saturate, clamp, smoothstep, step, round, floor as floorNode, dFdx, dFdy} from 'three/tsl';
+  saturate, clamp, smoothstep, step, round, floor as floorNode, dFdx, dFdy, velocity} from 'three/tsl';
 
 const LUM = vec3(0.2126, 0.7152, 0.0722);
 const gunzip = async url => {
@@ -73,7 +73,7 @@ export function buildRoom({room, light, got}, {turn = 0, mirror = true, env: env
   const bareT = ground && plain(cut(ground.at, Uint16Array).slice(), ground.w, ground.h, THREE.RGBAFormat, THREE.HalfFloatType), bareD = ground && plain(cut(ground.dir).slice(), ground.w, ground.h, THREE.RGBAFormat, THREE.UnsignedByteType), gone = ground && plain(new Uint8Array(ground.w * ground.h / 4), ground.w / 2, ground.h / 2, THREE.RedFormat, THREE.UnsignedByteType);
   const arr = ([o, n, t, k]) => ({a: new TYPES[t](got.geo, o, n), k});
   const tab = arr(room.table); tab.a = tab.a.slice();
-  const glows = ({glow}) => room.mats.forEach(([, , , name], k) => { const v = glow?.[name]; if (v) { tab.a[k * 16 + 6] = v[0]; tab.a[k * 16 + 7] = v[1]; } });
+  const glows = ({glow}) => room.mats.forEach(([, , , name], k) => { const v = glow?.[name]; if (v) { tab.a[k * 16 + 6] = v[0]; tab.a[k * 16 + 7] = Math.min(v[1], 50); } });
   glows(light);
   const rows = tab.a.length / 16, tableT = new THREE.DataTexture(tab.a, 4, rows, THREE.RGBAFormat, THREE.FloatType); tableT.needsUpdate = true;
   const env = {seen: [], round: []}, pmrem = (dir, rough, which = 'seen') => { const n = pmremTexture(made[which] || envFirst, U.rot.mul(dir), rough); env[which].push(n); return n; };
@@ -98,7 +98,7 @@ export function buildRoom({room, light, got}, {turn = 0, mirror = true, env: env
   grain();
   const make = (mesh, g) => {
     const layered = mesh[1] === 'l', pic = mesh[0] === 'p', p = g.pipe, blend = p === 'B' || p === 'X', cls = `${g.cls[0]}x${g.cls[1]}`, floor = p === 'F' || p === 'X';
-    const m = new THREE.MeshBasicNodeMaterial({fog: false, side: THREE.FrontSide});
+    const m = new THREE.MeshBasicNodeMaterial({fog: false, lights: false, side: THREE.FrontSide});
     const P = positionGeometry.mul(size).add(lo), uvs = attribute('uvs', 'vec4'), uv0 = room.uvk?.[mesh] ? uvs.xy.mul(room.uvk[mesh]) : uvs.xy, tint = attribute('tint', 'vec4'), idA = attribute('mid', 'vec4');
     if (blend) Object.assign(m, {transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4});
     const shaded = Fn(() => {
@@ -372,12 +372,16 @@ export function buildRoom({room, light, got}, {turn = 0, mirror = true, env: env
   return made;
 }
 
-export function drawMirror(made, renderer, scene, camera, {scale = 0.5, w, h, few = false, smooth = false}) {
+export function drawMirror(made, renderer, scene, camera, {scale = 0.5, w, h, few = false, smooth = false, like = null}) {
   const {U} = made, M = made.mirror ||= {cam: new THREE.PerspectiveCamera(), flip: new THREE.Matrix4().makeScale(1, -1, 1), side: new THREE.Matrix4().makeScale(-1, 1, 1)};
   const W = Math.max(64, Math.round(w * scale)), H = Math.max(64, Math.round(h * scale));
+  const main = like?.renderTarget?.textures, kind = main ? main.map(t => [t.name, t.format, t.type]).join() : '';
+  if (M.rt && M.kind !== kind) { M.rt.dispose(); M.rt = null; }
   if (!M.rt) {
-    M.rt = new THREE.RenderTarget(W, H, {type: THREE.HalfFloatType, depthBuffer: true, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter});
+    M.kind = kind;
+    M.rt = new THREE.RenderTarget(W, H, {count: main?.length || 1, type: THREE.HalfFloatType, depthBuffer: true, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter});
     M.rt.depthTexture = new THREE.DepthTexture(W, H); M.rt.texture.name = 'room mirror';
+    main?.forEach((t, i) => { const x = M.rt.textures[i]; x.name = t.name; x.format = t.format; x.type = t.type; if (i) { x.generateMipmaps = false; x.minFilter = THREE.LinearFilter; } });
     made.mirrorT.value = M.rt.texture; made.mirrorZ.value = M.rt.depthTexture;
   } else if (M.rt.width !== W || M.rt.height !== H) M.rt.setSize(W, H);
   const c = M.cam;
@@ -396,9 +400,9 @@ export function drawMirror(made, renderer, scene, camera, {scale = 0.5, w, h, fe
   U.mirrorV.value.copy(c.matrixWorldInverse).multiply(made.group.matrixWorld); U.mirrorI.value.copy(c.projectionMatrixInverse); U.mirrorSize.value.set(W, H, 2 / c.projectionMatrix.elements[5]);
   const rt = renderer.getRenderTarget(), mr = renderer.getMRT(), ac = renderer.autoClear, tm = renderer.toneMapping, was = [U.full.value, U.glow.value], off = made.meshes.filter(o => o.visible && (o.userData.room === 'F' || o.userData.room === 'X' || (few && o.userData.room !== 'G')));
   for (const o of off) o.visible = false;
-  U.full.value = made.signs ? 0 : 1; if (made.signs) U.glow.value *= made.signs; U.mirror.value = 0; renderer.setMRT(null); renderer.setRenderTarget(M.rt); renderer.autoClear = true; renderer.toneMapping = THREE.NoToneMapping;
+  U.full.value = made.signs ? 0 : 1; if (made.signs) U.glow.value *= made.signs; U.mirror.value = 0; renderer.setMRT(main ? like.getMRT() : null); renderer.setRenderTarget(M.rt); if (main) velocity.updateAfter = () => {}; renderer.autoClear = true; renderer.toneMapping = THREE.NoToneMapping;
   try { renderer.render(scene, c); } finally {
-    renderer.setRenderTarget(rt); renderer.setMRT(mr); renderer.autoClear = ac; renderer.toneMapping = tm;
+    delete velocity.updateAfter; renderer.setRenderTarget(rt); renderer.setMRT(mr); renderer.autoClear = ac; renderer.toneMapping = tm;
     for (const o of off) o.visible = true;
     [U.full.value, U.glow.value] = was; U.mirror.value = 1;
   }

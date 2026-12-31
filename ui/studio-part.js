@@ -18,7 +18,8 @@ export function scaleOf(opts) {
   const vals = opts.map(o => (/^factory\b/i.test(o.label) ? null : numIn(o.label)));
   const idx = opts.map((o, i) => i).filter(i => vals[i] != null).sort((a, b) => vals[a] - vals[b] || a - b);
   const units = new Set(idx.map(i => unitOf(opts[i].label)));
-  return idx.length >= 3 && idx.length >= opts.length * 0.5 && units.size === 1 && (units.has('') ? idx.length >= opts.length - 1 : true) ? {idx, vals, u: [...units][0]} : null;
+  const names = new Set(idx.map(i => opts[i].label.replace(/[+\-\u2212]?\d+(\.\d+)?/g, '').trim().toLowerCase()));
+  return idx.length >= 3 && idx.length >= opts.length * 0.5 && units.size === 1 && (units.has('') ? idx.length >= opts.length - 1 && names.size <= 2 && new Set(idx.map(i => vals[i])).size === idx.length : true) ? {idx, vals, u: [...units][0]} : null;
 }
 export const FAMILIES = ['Black', 'Grey', 'White', 'Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple', 'Pink', 'Brown'];
 export function familyOf(hex) {
