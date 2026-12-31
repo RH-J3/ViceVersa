@@ -1,0 +1,14 @@
+/data/
+/build_out/
+/dist/
+/backups/
+/build.json
+/engine/native/
+/engine/live-build.json
+/ui/mm-hq/
+mm-hq*.zip
+__pycache__/
+*.pyc
+*.spec
+.venv/
+.DS_Store

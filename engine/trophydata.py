@@ -1,0 +1,200 @@
+# Save Garage - Copyright (C) 2026 NotHGM - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
+from collections import namedtuple
+
+PLATINUM, GOLD, SILVER, BRONZE = 'platinum', 'gold', 'silver', 'bronze'
+
+Trophy = namedtuple('Trophy', 'id name grade hidden req back reason')
+
+REASONS = (
+    'story',
+    'platinum',
+    'hundred',
+    'oneoff',
+    'money',
+    'waink',
+    'gangs',
+    'mirror',
+    'gym',
+    'cards',
+)
+
+def _s(id, name, grade, req, back, hidden=False):
+    return Trophy(id, name, grade, hidden, req, back, None)
+
+def _n(id, name, grade, req, reason, hidden=False):
+    return Trophy(id, name, grade, hidden, req, None, reason)
+
+TROPHIES = (
+    _n('vice_got_a_price', 'Vice Got a Price!', PLATINUM, 'Earn every other trophy in the game.', 'platinum'),
+    _n('just_like_paradise', 'Just Like Paradise', BRONZE, 'Finish the opening mission, Gone Fishing.', 'story', hidden=True),
+    _n('paradise_lost', 'Paradise Lost', BRONZE, 'Finish Chapter 1 of the story.', 'story', hidden=True),
+    _n('tits_ass_drug_money', 'T**s Ass Drug Money', BRONZE, 'Finish Chapter 2 of the story.', 'story', hidden=True),
+    _n('vice_city_baby', 'Vice City, Baby!', BRONZE, 'Finish Chapter 3 of the story.', 'story', hidden=True),
+    _n('top_of_the_world_ma', 'Top Of The World, Ma', BRONZE, 'Finish Chapter 4 of the story.', 'story', hidden=True),
+    _n('you_gotta_know', 'You Gotta Know When to Get Off', GOLD, 'Finish the final story mission.', 'story', hidden=True),
+    _n('trust', 'Trust', BRONZE, 'Finish the mission Breakfast Run.', 'story', hidden=True),
+    _n('break_the_bank', 'Break the Bank', BRONZE, 'Finish The Cartel Heist.', 'story', hidden=True),
+    _n('family_matters', 'Family Matters', BRONZE, "Finish the mission Child's Play.", 'story', hidden=True),
+    _n('dwnfall', 'DWNFALL', BRONZE, 'Finish the mission Headliners.', 'story', hidden=True),
+    _n('hi_jacked', 'Hi-Jacked', BRONZE, 'Finish the mission VCIA Takedown.', 'story', hidden=True),
+    _n('snow_storm', 'Snow Storm', BRONZE, 'Finish the mission Operation Savage Glory.', 'story', hidden=True),
+    _n('a_long_road', 'A Long Road', GOLD, 'Reach 100% completion.', 'hundred'),
+    _s('cunning_stunts', 'Cunning Stunts', SILVER, 'Complete 250 unique stunts across Leonida.', ('stunts', 250)),
+    _n('master_of_none', 'Master of None', BRONZE, 'Play one round of every activity type on the map.', 'oneoff'),
+    _s('the_shootist', 'The Shootist', SILVER, 'Earn a gold medal at every shooting-range challenge.', ('line', 'shootingranges', None, 'count')),
+    _s('top_fun', 'Top Fun', BRONZE, 'Win a drone race at each Top Fun venue.', ('line', 'drones', None, 'count')),
+    _s('earn_cash_not_kudos', 'Earn Cash, Not Kudos', BRONZE, 'Win 20 different races.', ('line', 'races', 20, 'count')),
+    _n('baited_my_tackle', 'Baited My Tackle', BRONZE, 'Beat Cal in his fishing challenge.', 'oneoff', hidden=True),
+    _s('stick_fiddler', 'Stick Fiddler', BRONZE, 'Finish any one arcade game.', ('line', 'videogames', 1, 'count')),
+    _n('road_to_rehabilitation', 'Road to Rehabilitation', BRONZE, "Finish Andy's last mission.", 'story', hidden=True),
+    _n('this_was_no_boat_accident', 'This Was No Boat Accident', BRONZE, "Finish Kenton's last mission.", 'story', hidden=True),
+    _n('the_lone_rider', 'The Lone Rider', BRONZE, "Finish Billy's last mission.", 'story', hidden=True),
+    _n('strangers_and_freaks', 'Strangers & Freaks', SILVER, 'Finish eight stranger mission strands.', 'story'),
+    _n('supply_and_demand', 'Supply & Demand', BRONZE, "Finish Randy's last mission.", 'story', hidden=True),
+    _n('spin_on_this', 'Spin On This!', BRONZE, "Finish Tyrone's last mission.", 'story', hidden=True),
+    _s('positive_mental_attitude', 'Positive Mental Attitude', BRONZE, 'Meditate at every meditation spot.', ('line', 'meditation', None, 'count')),
+    _s('fair_game', 'Fair Game', BRONZE, 'Hunt a unique animal for Bret.', ('line', 'bret', 1, 'count')),
+    _n('dont_touch_my_deck', "Don't Touch My Deck", SILVER, 'Collect and complete three full card sets.', 'cards'),
+    _n('you_wainker', 'You WAiNKer!', SILVER, 'Use the WAiNK app at 100 different spots.', 'waink'),
+    _s('one_last_thing', 'One Last Thing', BRONZE, "Complete 50 of the map's challenges.", ('line', 'challenges', 50, 'count')),
+    _n('hot_together', 'Hot Together', BRONZE, 'Reach 4 stars with your partner, then lose the cops together.', 'oneoff'),
+    _n('retail_therapy', 'Retail Therapy', BRONZE, 'Chain three shop robberies without the wanted level dropping.', 'oneoff'),
+    _s('whip_it_good', 'Whip It Good', BRONZE, 'Get in or scan 100 different vehicles.', ('line', 'vehicles', 100, 'count')),
+    _n('gunslinger', 'Gunslinger', BRONZE, 'Line up five kills inside one Combat Focus.', 'oneoff'),
+    _n('catch_me_if_you_can', 'Catch Me If You Can', BRONZE, 'Steal a departing passenger jet at the airport.', 'oneoff', hidden=True),
+    _n('challenging_tank', 'Challenging Tank', BRONZE, 'Steal a Rhino tank and use it in combat.', 'oneoff', hidden=True),
+    _n('sneakthief', 'Sneakthief', BRONZE, 'Clear a jewelry store with no alarms or witnesses.', 'oneoff'),
+    _s('maximum_withdrawal', 'Maximum Withdrawal', SILVER, 'Crack five bank vaults and get away each time.', ('line', 'vaults', 5, 'count')),
+    _n('a_classic_blitz_play', 'A Classic Blitz Play', BRONZE, 'Hit an armored truck and lose the pursuit.', 'oneoff'),
+    _s('the_goodtime_state', 'The Goodtime State', BRONZE, 'Reveal every region of the map.', ('fog',)),
+    _n('pest_control', 'Pest Control', BRONZE, 'Hit one illegal operation for every gang.', 'gangs'),
+    _n('in_the_beginning', 'In The Beginning…', BRONZE, 'Order a cocktail overlooking Ocean Beach.', 'oneoff', hidden=True),
+    _n('capital_offense', 'Capital Offense', BRONZE, 'Drive a car through a showroom window.', 'oneoff', hidden=True),
+    _n('lets_go_bowling', "Let's Go Bowling", BRONZE, 'Rob the Kolt & Associates bowling alley and escape.', 'oneoff', hidden=True),
+    _n('personal_best', 'Personal Best', BRONZE, 'Max out Strength for both Jason and Lucia.', 'gym', hidden=True),
+    _n('actions_speak_louder', 'Actions Speak Louder', BRONZE, 'Reach 500 actions that change your Criminal Profile.', 'mirror', hidden=True),
+    _n('bad_luck_i_guess', 'Bad Luck, I Guess', BRONZE, 'Succeed at something on a second attempt.', 'oneoff', hidden=True),
+    _n('the_truth_is_out_there', 'The Truth Is Out There', BRONZE, 'Find a strange event in Leonida.', 'oneoff', hidden=True),
+    _n('ten_pin', 'Ten Pin', BRONZE, 'Take out a target with a melee drive-by.', 'oneoff', hidden=True),
+    _s('dime_on_the_dollar', 'Dime on the Dollar', BRONZE, 'Launder $250,000 in Marked Bills through your contacts.', ('line', 'markedbills', 250000, 'dollars')),
+    _n('treat_yo_self', 'Treat Yo Self', BRONZE, 'Spend $100,000 across the shops in the game.', 'money'),
+    _n('little_boxes', 'Little Boxes', BRONZE, 'Buy every garage property on the map.', 'money'),
+    _n('on_the_spot', 'On the Spot', BRONZE, 'Register ten vehicles through Scooter Bros.', 'oneoff'),
+)
+
+GRADE_ORDER = {PLATINUM: 0, GOLD: 1, SILVER: 2, BRONZE: 3}
+
+def _plan(back):
+    if not back:
+        return None
+    if back[0] == 'line':
+        return {'lines': [back[1]], 'stunts': False, 'fog': False, 'levels': None}
+    if back[0] == 'stunts':
+        return {'lines': [], 'stunts': True, 'fog': False, 'levels': None}
+    if back[0] == 'fog':
+        return {'lines': [], 'stunts': False, 'fog': True, 'levels': None}
+    if back[0] == 'levels':
+        return {'lines': [], 'stunts': False, 'fog': False, 'levels': {w: {back[1]: back[2]} for w in ('lucia', 'jason')}}
+    raise ValueError('unknown backing %r' % (back,))
+
+def plan_for(trophy):
+    return _plan(trophy.back)
+
+def settable_line_keys():
+    return sorted({t.back[1] for t in TROPHIES if t.back and t.back[0] == 'line'})
+
+def _line_state(ln, need):
+    if not ln:
+        return 'unknown', None
+    value, of, pct = ln.get('value'), ln.get('of'), ln.get('percent')
+    full = of if need is None else need
+    if need is not None and isinstance(value, (int, float)):
+        done = value >= need
+    else:
+        done = bool(ln.get('done')) or (pct is not None and pct >= 100.0) or (
+            isinstance(value, (int, float)) and of and value >= of)
+    started = (isinstance(value, (int, float)) and value > 0) or (pct is not None and pct > 0)
+    state = 'done' if done else ('partial' if started else 'none')
+    return state, {'value': value if isinstance(value, (int, float)) else None, 'of': full}
+
+def read(b):
+    import money
+    lines, stunts, fog_state, overall, lv, awards = {}, None, None, None, None, None
+    try:
+        import checklist
+        ck = checklist.read(b, items=False)
+        lines = {l['key']: l for l in ck['lines']}
+        overall = ck.get('overall')
+    except Exception:
+        pass
+    try:
+        import savedit
+        stunts = savedit.stunts(savedit.section(b, money.SEC_STAT))
+    except Exception:
+        stunts = None
+    try:
+        import fog
+        fog_state = fog.read(b)
+    except Exception:
+        fog_state = None
+
+    try:
+        import levels
+        lv = levels.read(b)
+        if lv.get('problem'):
+            lv = None
+    except Exception:
+        lv = None
+    try:
+        import challenges
+        awards = challenges.read_awards(b)
+    except Exception:
+        awards = None
+
+    out = []
+    for t in TROPHIES:
+        row = {'id': t.id, 'name': t.name, 'grade': t.grade, 'hidden': t.hidden, 'req': t.req,
+               'settable': t.back is not None, 'plan': _plan(t.back), 'reason': t.reason,
+               'state': None, 'detail': None, 'tested': t.back is not None and t.back[0] != 'levels'}
+        if t.back and t.back[0] == 'line':
+            _, key, need, unit = t.back
+            row['state'], row['detail'] = _line_state(lines.get(key), need)
+            if row['detail']:
+                row['detail']['unit'] = unit
+        elif t.back and t.back[0] == 'stunts':
+            need = t.back[1]
+            if stunts is None or stunts.get('uniqueTotal') is None:
+                row['state'] = 'unknown'
+            else:
+                u = stunts['uniqueTotal']
+                row['state'] = 'done' if u >= need else ('partial' if u > 0 else 'none')
+                row['detail'] = {'value': u, 'of': need, 'unit': 'count'}
+        elif t.back and t.back[0] == 'levels':
+            _, attr, top = t.back
+            vals = [c['levels'][attr]['value'] for c in lv['characters']] if lv else []
+            if len(vals) != 2:
+                row['state'] = 'unknown'
+            else:
+                got = sum(min(v, top) for v in vals)
+                row['state'] = 'done' if min(vals) >= top else ('partial' if got > 0 else 'none')
+                row['detail'] = {'value': got, 'of': 2 * top, 'unit': 'count'}
+        elif t.back and t.back[0] == 'fog':
+            if not fog_state:
+                row['state'] = 'unknown'
+            else:
+                regions, total = fog_state.get('regions'), fog_state.get('mapTotal')
+                whole = regions is not None and total and regions >= total and not fog_state.get('visitedMissing')
+                row['state'] = 'done' if whole else ('partial' if regions else 'none')
+                row['detail'] = {'value': regions, 'of': total, 'unit': 'count'}
+        elif t.id == 'a_long_road' and overall is not None:
+            now = overall.get('stored') if overall.get('stored') is not None else overall.get('computed')
+            if now is not None:
+                row['state'] = 'done' if now >= 100.0 else ('partial' if now > 0 else 'none')
+                row['detail'] = {'value': now, 'of': 100, 'unit': 'percent'}
+        out.append(row)
+
+    settable = [r for r in out if r['settable']]
+    summary = {'total': len(out), 'settable': len(settable),
+               'settableDone': sum(1 for r in settable if r['state'] == 'done'),
+               'byGrade': {g: sum(1 for t in TROPHIES if t.grade == g) for g in (PLATINUM, GOLD, SILVER, BRONZE)}}
+    return {'trophies': out, 'summary': summary, 'overall': overall, 'awards': awards}

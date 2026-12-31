@@ -1,0 +1,212 @@
+name: Release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      macs: ${{ steps.macs.outputs.macs }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Select macOS runners
+        id: macs
+        run: |
+          intel='{"chip": "intel", "os": "macos-15-intel"}' apple='{"chip": "apple", "os": "macos-15"}'
+          if [ "$GITHUB_EVENT_NAME" = push ] && git diff --quiet "${{ github.event.before }}" "$GITHUB_SHA" -- requirements.txt scripts vendor \
+            engine/main.py engine/macwindow.py engine/extras_live.py engine/extras_livestart.py scripts/package_release.sh scripts/live_pack.py scripts/live_try.py
+          then echo "macs=[$intel]" >> "$GITHUB_OUTPUT"; else echo "macs=[$intel, $apple]" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build the native library
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q gcc-mingw-w64-x86-64
+          rustup target add x86_64-pc-windows-gnu
+          bash scripts/vvcore/build.sh windows
+          python3 -c "import sys; sys.path.insert(0, 'engine'); import extras_native as n; assert n.install(), 'vvcore did not load'"
+      - name: Write the build stamp
+        run: python3 scripts/live_pack.py stamp
+      - name: Upload the Windows build files
+        uses: actions/upload-artifact@v4
+        with:
+          name: for-windows
+          path: |
+            engine/native/vvcore.dll
+            engine/live-build.json
+          retention-days: 1
+      - name: Build the packages
+        run: bash scripts/package_release.sh
+      - name: Start the Linux package
+        run: |
+          cd build_out/dist/SaveGarage
+          SAVEGARAGE_NO_BROWSER=1 ./SaveGarage > ../run.log 2>&1 &
+          sleep 15
+          curl -sf http://127.0.0.1:7283/extras-main.js > /dev/null
+          curl -sf http://127.0.0.1:7283/ | grep -q '<title>Vice Versa'
+          kill %1 || true
+      - name: Update the Linux package
+        run: python3 scripts/live_try.py "$PWD/build_out/dist/SaveGarage/SaveGarage"
+      - name: Upload the packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: build_out/release
+          retention-days: 3
+  macos:
+    needs: build
+    continue-on-error: ${{ matrix.chip == 'apple' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.build.outputs.macs) }}
+    runs-on: ${{ matrix.os }}
+    outputs:
+      apple: ${{ steps.failed.outputs.apple }}
+      intel: ${{ steps.failed.outputs.intel }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: build_out/release
+      - name: Update the macOS package
+        run: |
+          mkdir build_out/mac && unzip -q build_out/release/*-macos.zip -d build_out/mac
+          python3 scripts/live_try.py bash "$PWD/build_out/mac/ViceVersa/Start Vice Versa.command"
+      - id: failed
+        if: failure()
+        run: echo "${{ matrix.chip }}=failed" >> "$GITHUB_OUTPUT"
+  windows-exe:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: for-windows
+          path: engine
+      - name: Install
+        run: python -m pip install -r requirements.txt pyinstaller
+      - name: Build
+        shell: cmd
+        run: |
+          set ROOT=%CD%
+          python -m PyInstaller "%ROOT%\engine\main.py" --name ViceVersa --noconsole --onedir --noconfirm --clean ^
+            --icon "%ROOT%\assets\icon.ico" ^
+            --distpath "%ROOT%\build_out\dist" --workpath "%ROOT%\build_out\work" --specpath "%ROOT%\build_out" ^
+            --paths "%ROOT%\engine" ^
+            --add-data "%ROOT%\vendor;vendor" --add-data "%ROOT%\ui;ui" --add-data "%ROOT%\engine\native;native" --add-data "%ROOT%\engine\workers;engine\workers" ^
+            --add-data "%ROOT%\engine\xbox_cloud\windows;xbox_cloud/windows" --add-data "%ROOT%\engine\bodysliders.json;." --add-data "%ROOT%\engine\npcclothes.json;." --add-data "%ROOT%\engine\live-build.json;engine" ^
+            --add-data "%ROOT%\NOTICE;." --add-data "%ROOT%\LICENSE;." --add-data "%ROOT%\CREDITS.md;." --add-data "%ROOT%\README.md;." ^
+            --hidden-import app --hidden-import money --hidden-import garlic --hidden-import savedit --hidden-import statnames ^
+            --hidden-import extras_layer --hidden-import extras_cooldowns --hidden-import extras_vault --hidden-import extras_scout ^
+            --hidden-import extras_gameslots --hidden-import extras_devices --hidden-import extras_devices_boot --hidden-import extras_clock --hidden-import extras_compare --hidden-import extras_spec --hidden-import extras_tough ^
+            --hidden-import extras_encnames --hidden-import extras_missables --hidden-import extras_models --hidden-import extras_more --hidden-import extras_native --hidden-import extras_cars --hidden-import extras_restore --hidden-import extras_shelf --hidden-import extras_hold --hidden-import extras_modes --hidden-import extras_play --hidden-import extras_guneffects --hidden-import extras_routine --hidden-import extras_replay --hidden-import extras_challenge --hidden-import extras_snorkels --hidden-import extras_standouts --hidden-import extras_stream ^
+            --hidden-import keepawake --hidden-import givetools --hidden-import missions --hidden-import missionbios --hidden-import missionbios_gtabase --hidden-import privports --hidden-import vodka --hidden-import eyecolour --hidden-import npcwear --hidden-import safehouse --hidden-import assetcache --hidden-import charlookscachex --hidden-import fursuit --hidden-import fursuitdata --hidden-import npcwearcache --hidden-import npcweardata --hidden-import tattoonames_extra ^
+            --hidden-import sqlite3 --hidden-import ipaddress --hidden-import select --hidden-import uuid --hidden-import hashlib ^
+            --hidden-import tempfile --hidden-import argparse --hidden-import contextlib --hidden-import stat --hidden-import zipfile ^
+            --hidden-import runpy --hidden-import urllib.parse ^
+            --hidden-import xbox_cloud.controller --hidden-import xbox_cloud.native_bridge --hidden-import xbox_cloud.storage --hidden-import xbox_cloud.transport ^
+            --collect-all cryptography --collect-all psutil
+      - name: Start the Windows app
+        shell: pwsh
+        run: |
+          if (-not (Get-ChildItem -Recurse build_out\dist\ViceVersa -Filter bodysliders.json)) { throw 'bodysliders.json missing' }
+          if (-not (Get-ChildItem -Recurse build_out\dist\ViceVersa -Filter vvcore.dll)) { throw 'vvcore.dll missing' }
+          $env:SAVEGARAGE_NO_BROWSER = '1'
+          $p = Start-Process -FilePath build_out\dist\ViceVersa\ViceVersa.exe -PassThru
+          Start-Sleep 25
+          $r = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:7283/"
+          if ($r.Content -notmatch '<title>Vice Versa') { throw 'page did not load' }
+          $r = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:7283/extras-main.js"
+          if ($r.StatusCode -ne 200) { throw "extras-main.js $($r.StatusCode)" }
+          $r = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:7283/studio-next.html"
+          if ($r.StatusCode -ne 200) { throw "studio-next.html $($r.StatusCode)" }
+          Stop-Process -Id $p.Id -Force
+      - name: Update the Windows app
+        run: python scripts/live_try.py "$PWD\build_out\dist\ViceVersa\ViceVersa.exe"
+        shell: pwsh
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: build_out/release
+      - name: Update the Windows package
+        shell: pwsh
+        run: |
+          Expand-Archive (Get-Item build_out\release\*-windows-x64.zip) build_out\zip
+          python scripts/live_try.py cmd /c "$PWD\build_out\zip\ViceVersa\Start Vice Versa.bat"
+      - name: Package the Windows app
+        shell: pwsh
+        run: |
+          $v = [regex]::Match((Get-Content engine\app.py -Raw), "VERSION = '([^']+)'").Groups[1].Value
+          New-Item -ItemType Directory build_out\app | Out-Null
+          Compress-Archive -Path build_out\dist\ViceVersa -DestinationPath "build_out\app\ViceVersa-$v-windows-app.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-app
+          path: build_out/app
+          retention-days: 3
+  publish:
+    needs: [build, macos, windows-exe]
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' && needs.build.result == 'success' && needs.windows-exe.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Check the macOS result
+        if: needs.macos.outputs.apple != '' || needs.macos.outputs.intel != ''
+        run: echo "The macOS check failed."; exit 1
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '{packages,windows-app}'
+          merge-multiple: true
+          path: build_out/release
+      - name: Prepare the update files
+        run: |
+          python3 scripts/live_pack.py stamp
+          python3 scripts/live_pack.py pack build_out/live
+      - name: Publish the release
+        run: |
+          (cd build_out/release && rm -f SHA256SUMS.txt && sha256sum ViceVersa-* > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          V=$(python3 -c "import re; print(re.search(r\"VERSION = '([^']+)'\", open('engine/app.py').read()).group(1))")
+          gh release delete "v$V" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "v$V" build_out/release/* --latest --target "$GITHUB_SHA" \
+            --title "Vice Versa $V" \
+            --notes-file scripts/release-notes.md
+      - name: Publish the update files
+        run: |
+          build() { python3 -c "import json, sys; print(json.load(open(sys.argv[1]))['build'])" "$1" 2> /dev/null || true; }
+          gh release download updates -p head.json -D build_out/out 2> /dev/null || true
+          if [ "$(build build_out/out/head.json)" = "$(build build_out/live/head.json)" ]; then echo "This version is already published."; exit 0; fi
+          gh release view updates > /dev/null 2>&1 || gh release create updates --prerelease --target "$GITHUB_SHA" \
+            --title "Vice Versa update files" \
+            --notes "Files used by the built-in updater. To install Vice Versa, use the latest release."
+          gh release upload updates build_out/live/files-*.zip build_out/live/list-*.json.gz --clobber
+          gh release upload updates build_out/live/head.json --clobber
+          gh release view updates --json assets --jq '.assets[].name' | grep -E '^(files|list)-[0-9]+\.' | sort -t- -k2 -rn | tail -n +7 \
+            | while read -r f; do gh release delete-asset updates "$f" --yes; done

@@ -1,0 +1,23 @@
+* text=auto eol=lf
+
+*.bat text !eol
+*.cmd text !eol
+*.ps1 text !eol
+
+ui/vendor/** -text
+
+*.webp binary
+*.png binary
+*.gif binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.icns binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.gz binary
+*.zip binary
+*.db binary
+*.bin binary
+*.glb binary

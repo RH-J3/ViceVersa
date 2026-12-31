@@ -1,0 +1,36 @@
+name: Bug report
+description: Report a problem with Vice Versa.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not attach save files or backups. They contain account information.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Shown at the bottom of the page.
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options: [Windows, macOS, Linux]
+    validations:
+      required: true
+  - type: dropdown
+    id: console
+    attributes:
+      label: Console
+      options: [PS5, Xbox Series X|S, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Description
+      description: What happened, what was expected, and the steps to reproduce it.
+    validations:
+      required: true
