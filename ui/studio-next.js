@@ -29,6 +29,9 @@ import {bakeShade} from './studio-shade.js';
 import {loadShop, buildShop, ROOM as SHOP, DOOR as SHOP_DOOR} from './studio-shop.js';
 import {roomsFit, loadRoom, loadLight, buildRoom, floorShade, drawMirror, airNode, focus as roomFocus, lens as roomLens} from './studio-rooms.js';
 import {gather, whoLight, undress} from './studio-rooms-who.js';
+import {cullable} from './studio-cull.js';
+import {between, glide} from './studio-between.js';
+import {packPictures} from './studio-pack.js';
 
 const $ = id => document.getElementById(id);
 const msg = t => { const m = $('sn-msg'); m.textContent = t || ''; m.classList.toggle('busy', /…(\s*\d+%)?$/.test(t || '')); };
@@ -54,9 +57,9 @@ const TOD = {
     strip: 0xffffff, stripI: 3, city: 0x9fb0c6, face: 0.35, win: 0, cove: 0xffffff, coveI: 0.6, amb: 0.6, fill: 1.5, sky: 0xdfeaff, gnd: 0x8a8478, top: 0, palm: 0x24451f, line: 0xffffff, lineI: 0.5}};
 
 const LEVELS = {
-  lite: {name: 'Lite', fx: {gi: false, ssr: false, bloom: true, aa: true}, low: 0.5, px: 620e3, mirror: 0.34, area: false, shadow: 1024, envSize: 256, env: 1.35, envEvery: 6},
-  balanced: {name: 'Balanced', fx: {gi: false, ssr: false, bloom: true, aa: true}, low: 0.65, px: 1.3e6, mirror: 0.5, area: false, shadow: 2048, envSize: 512, env: 1.35, envEvery: 3, ao: true, vx: 0.5, vxRes: 96},
-  full: {name: 'Full', fx: {gi: true, ssr: true, bloom: true, aa: true}, low: 0.8, px: 2.6e6, mirror: 0.6, area: false, shadow: 2048, envSize: 1024, env: 1.35, envEvery: 2, ao: true, vx: 0.75, vxRes: 128}};
+  lite: {name: 'Lite', fx: {gi: false, ssr: false, bloom: true, aa: true}, low: 0.5, px: 620e3, turn: 430e3, mirror: 0.34, area: false, shadow: 1024, envSize: 256, env: 1.35, envEvery: 6},
+  balanced: {name: 'Balanced', fx: {gi: false, ssr: false, bloom: true, aa: true}, low: 0.65, px: 1.3e6, turn: 1.2e6, mirror: 0.5, area: false, shadow: 2048, envSize: 512, env: 1.35, envEvery: 3, ao: true, vx: 0.5, vxRes: 96},
+  full: {name: 'Full', fx: {gi: true, ssr: true, bloom: true, aa: true}, low: 0.8, px: 2.6e6, turn: 1.8e6, mirror: 0.6, area: false, shadow: 2048, envSize: 1024, env: 1.35, envEvery: 2, ao: true, vx: 0.75, vxRes: 128}};
 const DOWN = {full: 'balanced', balanced: 'lite'};
 function fewerWrites(backend) {
   const utils = backend?.isWebGPUBackend && backend.bindingUtils, was = utils?.updateBinding;
@@ -68,6 +71,10 @@ function fewerWrites(backend) {
     for (const r of ranges) { if (r.start < from) from = r.start; if (r.start + r.count > to) to = r.start + r.count; }
     backend.device.queue.writeBuffer(backend.get(binding).buffer, from * data.BYTES_PER_ELEMENT, data, from, to - from);
   };
+}
+function slimShadows() {
+  const P = THREE.ShadowNode.prototype, was = P.setupRenderTarget;
+  P.setupRenderTarget = function (...a) { const r = was.apply(this, a); r.shadowMap.texture.internalFormat = 'r8unorm'; return r; };
 }
 function guessLevel() {
   let name = '';
@@ -231,7 +238,7 @@ async function start() {
       if (list > 256) requiredLimits = {...(requiredLimits || {}), maxTextureArrayLayers: Math.min(list, 2048)};
     } catch (e) { none = 'asking for the graphics card failed: ' + String(e?.message || e).slice(0, 80); }
   }
-  renderer = new THREE.WebGPURenderer({canvas: $('sn-view'), trackTimestamp: timestamps, antialias: false, forceWebGL, powerPreference: 'high-performance', ...(requiredLimits ? {requiredLimits} : {})});
+  renderer = new THREE.WebGPURenderer({canvas: $('sn-view'), trackTimestamp: timestamps, antialias: false, depth: false, forceWebGL, powerPreference: 'high-performance', ...(requiredLimits ? {requiredLimits} : {})});
   renderer.onDeviceLost = info => {
     fallBack('it lost the graphics device' + (info?.message ? ': ' + String(info.message).slice(0, 80) : ''));
     if (!S.fell) { S.gone = true; msg('The 3D view stopped: this device ran out of graphics memory. Your edits are kept. Go back and open the car again.'); }
@@ -244,6 +251,8 @@ async function start() {
   await renderer.init();
   if (wantGPU && !renderer.backend?.isWebGPUBackend) none ||= 'it would not start';
   fewerWrites(renderer.backend);
+  if (QS.get('pack') !== '0') packPictures(renderer.backend, () => poke());
+  if (renderer.backend.isWebGPUBackend) slimShadows();
   try { renderer.backend?.device?.addEventListener?.('uncapturederror', e => { S.gpuSaid ||= String(e?.error?.message || e).replace(/\s+/g, ' ').slice(0, 160); console.error('Vice Studio: WebGPU said,', S.gpuSaid); }); } catch {  }
   const guess = guessLevel();
   addRooms(await rooms, /swiftshader|llvmpipe|software|basic render/i.test(S.gpu));
@@ -284,6 +293,7 @@ async function start() {
   wire();
   if (!STUDIO) S.more = initMore({S, showModel, poke, parse: async buffer => { const l = new GLTFLoader(); l.setMeshoptDecoder(MeshoptDecoder); return l.parseAsync(buffer, './'); }});
   if (QS.get('hold') !== '1') renderer.setAnimationLoop(frame);
+  await wanted();
   const PICK = STUDIO && (() => { try { const B = window.parent.SGExtras3D.bridge; return !!B.strip?.() && !!B.panel?.() && !B.chosen?.(); } catch { return false; } })();
   const got = PICK ? (msg('Pick a car in the panel to bring it in.'), true) : await fromHandoff();
   for (const [k, pending] of incoming) {
@@ -303,7 +313,7 @@ async function start() {
       try { if (!S.car ? bridgeOf()?.viewer() : changedLive()) await showEdited(); } catch (e) { console.error('Vice Studio', e); } finally { busy = false; }
     }, 400);
   } else {
-    S.edit = initEdit({showCar: showEdited, changed: changedLive, say: msg, first: PICK ? () => fromHandoff() : null,
+    S.edit = initEdit({showCar: showEdited, changed: () => !S.visiting && changedLive(), say: msg, first: PICK ? () => fromHandoff() : null,
       preview: q => { if (QS.get('preview') === '0') return; if (!q) fitPreviewEnd(); else if (!fitPreview(S.car?.root, q)) return; poke(); }, look: STUDIO ? lookAt : null});
     try { if ((S.car || STUDIO) && bridgeOf()?.panel()) await S.edit.show(true); } catch {  }
     if (STUDIO) initTap({canvas: renderer.domElement, THREE, camera: () => camera, root: () => (localStorage.getItem('vv-tap-view') === '1' && S.car && !S.photo && !S.inside && S.show !== 'person' && !S.before && S.edit.open && !S.edit.cars ? S.car.root : null), open: (...a) => S.edit.go(...a)});
@@ -312,7 +322,7 @@ async function start() {
   if (none && (QS.get('gpu') === '1' || store.get('gpu') === '1')) msg('WebGPU is not on here (' + none + '), so this is WebGL 2. Everything but Photo mode works.');
   else if (fell) msg('WebGPU didn’t draw on this computer (' + fell + '), so this is WebGL 2. Everything but Photo mode works.');
   else if (!got && !S.car && !S.person) msg('Press Vice Studio on a 3D view in Vice Versa, or open a .glb file in the panel.');
-  globalThis.ViceStudio = {marks, get tracer() { return pt; }, films: filmClear, take: (kind, o) => takeLive(kind, {label: 'from Vice Versa', ...o}), S, stage, flake: {flakeScale, flakeAmount, flakeKeep}, frame, showModel, setLevel, LEVELS, flyTo, view, setPlace, wallpaper, sleep: stageSleep, shot: stageShot, BAKE, TOD, sky, THREE, get building() { return pipes.wait; }, get controls() { return controls; }, get camera() { return camera; }, get renderer() { return renderer; }};
+  globalThis.ViceStudio = {marks, get tracer() { return pt; }, films: filmClear, take: (kind, o) => takeLive(kind, {label: 'from Vice Versa', ...o}), S, stage, flake: {flakeScale, flakeAmount, flakeKeep}, frame, showModel, setLevel, LEVELS, flyTo, view, setPlace, wallpaper, sleep: stageSleep, rest, shot: stageShot, BAKE, TOD, sky, THREE, get building() { return pipes.wait; }, get controls() { return controls; }, get camera() { return camera; }, get renderer() { return renderer; }};
 }
 
 function fallBack(why) {
@@ -900,7 +910,7 @@ function bahia(files) {
   fm.normalNode=normalize(normalView.add(vec3(n.x,n.y,0).mul(.75)));
   const mirror=reflector({resolutionScale:Math.min(.46,LEVELS[S.level].mirror),bounces:false,generateMipmaps:true});
   mirror.target.rotateX(-Math.PI/2);G.add(mirror.target);
-  stage.bayMirror=mirror;
+  stage.bayMirror=mirror; glides(mirror);
   const F=stage.foot, past=abs(positionWorld.xz).sub(F.half);
   const outside=length(max(past,vec2(0)));
   const spread=smoothstep(0,1.6,outside).mul(.82).add(.18);
@@ -1078,6 +1088,7 @@ function addRooms(list, bare) {
 }
 const homeRoom = kind => Object.keys(PLACES).find(p => PLACES[p].opens === kind);
 async function roomFor(show) { const only = PLACES[S.place].only; if (only && show !== only) await setPlace(homeRoom('car') || 'emerald'); }
+const inViewOnly = root => { if (renderer.backend.isWebGPUBackend && QS.get('cull') !== '0') root.traverse(o => { if (o.isMesh) cullable(THREE, o); }); };
 function ownStep() {
   const R = S.own;
   if (!R || S.photo) return;
@@ -1092,7 +1103,7 @@ function ownStep() {
   if (R.shade.step(all || (R.U.shade.value ? few : 999), !!pipes.got)) poke(2);
   if (R.who.step(all || (R.who.W.on.value ? few : 999), !!pipes.got)) poke(2);
   const points = ownPoints();
-  R.clear(camera.position, points);
+  if (R.clear(camera.position, points)) R.who.forget();
   if (S.focus) { const way = camera.getWorldDirection(V3(0, 0, 0)); S.focus.set(Math.max(0.5, ...points.map(p => p.sub(camera.position).dot(way))) + 0.12, PLACES[S.place].open, camera.fov); }
   R.who.many(S.sharp || S.exporting ? S.level === 'lite' ? 3 : 9 : {lite: 1, balanced: 3}[S.level] || 5, camera);
   { const t = performance.now(); if (R.air) R.air.drift.value += Math.min(t - (R.at || t), 50) * 4e-6; R.at = t; }
@@ -1184,12 +1195,15 @@ async function toPlace(place, request) {
     const grain = await new THREE.TextureLoader().loadAsync(TEX + 'concrete_floor_worn_001_rough_2k.jpg');
     grain.wrapS = grain.wrapT = THREE.RepeatWrapping;
     stage.shop = buildShop(files, {foot: footprint(), shaded: () => !!S.car && S.car.root.visible && S.show !== 'person', mirrorScale: Math.min(0.5, LEVELS[S.level].mirror), grain});
+    glides(stage.shop.mirror);
+    inViewOnly(stage.shop.group);
     scene.add(stage.shop.group);
   }
   if (stage.shop) stage.shop.group.visible = place === 'workshop';
   if (P.from && !stage.own?.[P.from]) {
     envRT ||= pmrem.fromScene(new THREE.Scene(), 0, 0.1, 10, {size: 256});
     const R = (stage.own ||= {})[P.from] = buildRoom(files, {turn: P.turn || 0, env: envRT.texture});
+    inViewOnly(R.group);
     R.first = R.light; R.shade = floorShade(R, renderer); R.who = whoLight(R, renderer, files.room.view.who); R.who.redraw = () => poke(30);
     scene.add(R.group);
   }
@@ -1365,15 +1379,22 @@ const picture = node => convertToTexture(node, null, null, {depthBuffer: false})
 function buildPipeline() {
   pipeline ||= new THREE.RenderPipeline(renderer);
   const old = S.fxChain || [], chain = S.fxChain = [], own = x => (chain.push(x), x);
-  const up = S.up = upOn(), scaled = S.scaled = [], at = (x, base = 1, soft = false) => (scaled.push([x, base, soft]), x);
+  const up = S.up = upOn(), scaled = S.scaled = [], at = (x, base = 1, soft = 1) => (scaled.push([x, base, soft]), x);
   S.vx = null;
   const sp = own(at(pass(scene, camera)));
-  sp.setMRT(keepMRT('main', () => mrt({output, diffuseColor, normal: packNormalToRGB(normalView), metalrough: vec2(metalness, roughness), velocity})));
-  for (const k of ['diffuseColor', 'normal', 'metalrough']) sp.getTexture(k).type = THREE.UnsignedByteType;
-  for (const k of ['metalrough', 'velocity']) sp.getTexture(k).format = THREE.RGFormat;
+  const room = S.pipeRoom = S.own;
+  const vx = S.fx.gi && vxCan() && !room, bounce = S.fx.gi && !vx && !room, contact = LEVELS[S.level].ao && (!S.fx.gi || vx) && QS.get('ao') !== '0', mirrored = S.fx.ssr && !room, every = QS.get('mrt') === 'all';
+  const parts = {output, velocity};
+  if (bounce || every) parts.diffuseColor = diffuseColor;
+  if (mirrored || every || QS.get('show') === 'normal') parts.normal = packNormalToRGB(normalView);
+  if (mirrored || contact || every) parts.metalrough = vec2(metalness, roughness);
+  sp.setMRT(keepMRT(Object.keys(parts).join(), () => mrt(parts)));
+  for (const k of ['diffuseColor', 'normal', 'metalrough']) if (parts[k]) sp.getTexture(k).type = THREE.UnsignedByteType;
+  for (const k of ['metalrough', 'velocity']) if (parts[k]) sp.getTexture(k).format = THREE.RGFormat;
   const col = sp.getTextureNode('output'), depth = sp.getTextureNode('depth'), vel = sp.getTextureNode('velocity');
-  const dif = sp.getTextureNode('diffuseColor'), mr = sp.getTextureNode('metalrough'), nrm = sp.getTextureNode('normal');
-  const N = sample(uv => unpackRGBToNormal(nrm.sample(uv)));
+  S.depthOf = depth;
+  const [dif, mr, nrm] = ['diffuseColor', 'metalrough', 'normal'].map(k => parts[k] && sp.getTextureNode(k));
+  const N = nrm && sample(uv => unpackRGBToNormal(nrm.sample(uv)));
   const big = reach(), reachers = [];
   S.fxReach = b => { for (const f of reachers) f(b); };
   let lit = col;
@@ -1384,15 +1405,13 @@ function buildPipeline() {
     const pre = own(at(pass(scene, camera)));
     pre.transparent = false;
     pre.setMRT(preMRT());
-    pre.getTexture('output').type = THREE.UnsignedByteType;
+    if (renderer.backend.isWebGPUBackend) pre.getTexture('output').internalFormat = 'rgb10a2unorm'; else pre.getTexture('output').type = THREE.UnsignedByteType;
     const depth = pre.getTextureNode('depth'), nrm = pre.getTextureNode('output');
     return solid = {depth, nrm, N: sample(uv => unpackRGBToNormal(nrm.sample(uv)))};
   };
-  const room = S.pipeRoom = S.own;
-  const vx = S.fx.gi && vxCan() && !room;
   if (vx) {
     const L = LEVELS[S.level], g = solidPass();
-    const v = S.vx = own(at(vxgi(g.depth, g.N, scene, camera, Number(QS.get('vxRes')) || L.vxRes || 128), L.vx || 1, true));
+    const v = S.vx = own(at(vxgi(g.depth, g.N, scene, camera, Number(QS.get('vxRes')) || L.vxRes || 128), L.vx || 1, SOFT));
     vxBounds(v);
     v.volume.bounces = 1;
     v.coneCount.value = 3;
@@ -1414,13 +1433,13 @@ function buildPipeline() {
       }
       return sum.div(w);
     })();
-    const vs = own(at(picture(vsoft), L.vx || 1, true));
+    const vs = own(at(picture(vsoft), L.vx || 1, SOFT));
     sp.contextNode = builtinGIContext(vs.sample(screenUV).a, vs.sample(screenUV).rgb);
     if (QS.get('show') === 'vxgi') S.showNode = vs.rgb;
     if (QS.get('show') === 'vxraw') S.showNode = giT;
     if (QS.get('show') === 'vxao') S.showNode = vec3(vs.a);
   }
-  if (S.fx.gi && !vx && !room) {
+  if (bounce) {
     const {depth: gDepth, nrm: gNrm, N: gN} = solidPass();
     if (QS.get('show') === 'solid') S.showNode = gNrm;
     const gi = own(at(ssgi(own(at(picture(vec4(col.rgb.min(vec3(4)), col.a)))), gDepth, gN, camera), 0.5));
@@ -1447,9 +1466,9 @@ function buildPipeline() {
     })();
     lit = vec4(add(col.rgb.mul(mix(float(1), soft.a, 0.6)), dif.rgb.mul(soft.rgb.min(vec3(2)))), col.a);
   }
-  if (LEVELS[S.level].ao && (!S.fx.gi || vx) && QS.get('ao') !== '0') {
+  if (contact) {
     const {depth: gDepth, nrm: gNrm, N: gN} = solidPass();
-    const shade = own(at(ao(gDepth, gN, camera), 0.5));
+    const shade = own(at(ao(gDepth, gN, camera), 0.5, 2 / 3));
     const aoReach = b => { shade.radius.value = Math.min(0.7, Math.max(0.35, b * 0.14)); };
     aoReach(big); reachers.push(aoReach);
     shade.thickness.value = 0.6;
@@ -1480,7 +1499,7 @@ function buildPipeline() {
     lit = own(at(picture(lit)));
   }
   S.reflections = null;
-  if (S.fx.ssr && !room) {
+  if (mirrored) {
     const r = own(ssr(lit.isTextureNode ? lit : own(at(picture(lit))), depth, N, {metalnessNode: mr.r, roughnessNode: mr.g, camera}));
     const ssrReach = b => { r.maxDistance.value = b * 1.5; r.thickness.value = 0.05 * b; };
     ssrReach(big); reachers.push(ssrReach);
@@ -1490,7 +1509,7 @@ function buildPipeline() {
     reflectionScale();
     lit = vec4(lit.rgb.add(r.rgb), lit.a);
   }
-  if (room) lit = airNode(room, depth, camera, S.level === 'lite' ? 16 : 40)(lit);
+  if (room) lit = airNode(room, depth, camera, S.level === 'lite' ? 16 : 40, QS.get('air') !== 'full' && (n => own(at(picture(n), 1, 0.5))))(lit);
   S.focus = room && S.level !== 'lite' && PLACES[S.place].open ? own(roomFocus(own(at(picture(lit))), depth, camera)) : null;
   if (S.focus) lit = S.focus;
   if (S.fx.bloom && !room) lit = lit.add(own(bloom(vec4(lit.rgb.min(vec3(12)), lit.a), 0.3, 0.3, 1.15)));
@@ -1522,11 +1541,11 @@ function buildPipeline() {
   poke();
 }
 function passScale() {
-  const k = S.up ? S.scale || 1 : 1, soft = S.up && !S.sharp && !S.exporting ? Number(QS.get('softScale')) || 2 / 3 : 1;
-  if (S.scaleAt === k && S.softAt === soft) return;
-  S.scaleAt = k; S.softAt = soft;
-  for (const [x, base, isSoft] of S.scaled || []) {
-    const size = base * k * (isSoft ? soft : 1);
+  const k = S.up ? S.scale || 1 : 1, still = !S.up || S.sharp || S.exporting;
+  if (S.scaleAt === k && S.stillAt === still) return;
+  S.scaleAt = k; S.stillAt = still;
+  for (const [x, base, soft] of S.scaled || []) {
+    const size = base * k * (still ? 1 : soft);
     if (x.setResolutionScale) x.setResolutionScale(size);
     else x.resolutionScale = size;
   }
@@ -1539,6 +1558,7 @@ function mirrorScale() {
   if (stage.bayMirror?.reflector) stage.bayMirror.reflector.resolutionScale = Math.min(0.46, L.mirror) * k;
   if (stage.shop?.mirror?.reflector) stage.shop.mirror.reflector.resolutionScale = Math.min(0.5, L.mirror) * k;
 }
+const SOFT = Number(QS.get('softScale')) || 2 / 3;
 const upOn = () => QS.get('up') !== '0' && store.get('up') !== '0';
 const vxCan = () => !!renderer?.backend?.isWebGPUBackend && QS.get('vx') !== '0';
 function vxBounds(v) {
@@ -2568,7 +2588,7 @@ async function takeLive(kind, o = {}) {
   const B = bridgeOf(), t0 = performance.now();
   if (!B) return false;
   const view = () => (B.view ? B.view(kind) : kind === 'car' ? B.viewer() : null);
-  const coming = v => !!v.vvBusy || (!o.quiet && (kind === 'car' ? !v.vehicle : v.vvReady ? !v.vvReady() : !v.root?.children.length));
+  const coming = v => !!v.vvBusy || (!o.quiet && (kind === 'car' ? !v.vehicle : S.stage && v.vvStands ? !v.vvStands() : v.vvReady ? !v.vvReady() : !v.root?.children.length));
   let v = view();
   while (!v || coming(v)) {
     const said = o.quiet ? null : B.says?.(kind), ms = performance.now() - t0;
@@ -2665,19 +2685,68 @@ function follow(anew = false) {
   S.fly = null;
   poke();
 }
+async function wanted() {
+  S.placeFirst = S.place;
+  const el = window.frameElement, early = () => !!el?.hasAttribute('data-ahead');
+  if (!early()) return;
+  await settled();
+  for (let i = 0; i < 6 && early(); i++) { poke(2); await new Promise(r => requestAnimationFrame(r)); }
+  if (early()) { S.asleep = true; el.dataset.ahead = 'ready'; await new Promise(r => { globalThis.vvWanted = r; }); awake(); }
+}
+function awake() { S.asleep = false; S.slow = 0; S.count = 0; S.last = performance.now(); poke(); }
+function rest() {
+  if (S.asleep || S.standing || pipes.wait || S.photo || S.exporting || S.gone || S.fell || S.lost || !S[S.stage ? 'person' : 'car'] || !renderer.backend?.isWebGPUBackend) return false;
+  if (!S.stage) {
+    if (!STUDIO || !S.edit || S.person || S.inside || S.show !== 'car' || S.shoot || S.finishPicked || S.place !== S.placeFirst || S.sweep?.play || S.baBusy || S.standing || stageAt.busy) return false;
+    for (const m of new Set([S.prev, S.orig])) if (m && m !== S.car) { subjects.remove(m.root); dropLater(m); }
+    S.orig = S.prev = S.cameIn = null; S.before = false; S.car.root.visible = true;
+    $('sn-babox').hidden = true; $('sn-ba').setAttribute('aria-pressed', 'false');
+    try { const v = bridgeOf()?.viewer?.(); S.keyThen = v?.vehicle ? lookKey(v) : ''; if (S.keyThen && !changedLive()) S.car.key = S.keyThen; } catch {}
+    S.again = carAgain;
+  }
+  S.asleep = true;
+  globalThis.vvWanted = () => { awake(); S.again?.(); };
+  return true;
+}
+async function carAgain() {
+  const B = bridgeOf(), pick = !!B?.strip?.() && !!B.panel?.() && !B.chosen?.(), same = !pick && B?.carName?.() === S.carName, my = S.visit = (S.visit || 0) + 1, t0 = performance.now();
+  S.visiting = true;
+  if (!same) { S.car.root.visible = false; stage.blob.visible = false; S.lostAt = 0; poke(); }
+  const bring = async () => {
+    for (const end = performance.now() + 6e4; performance.now() < end && my === S.visit && !S.asleep;) {
+      const v = bridgeOf()?.viewer?.();
+      if (v?.vehicle && !v.vvBusy && !S.standing) {
+        if (same && lookKey(v) === S.car.key) S.print.car = fingerprint(v);
+        else if (same && lookKey(v) !== S.keyThen && performance.now() - t0 < 5000) { await new Promise(r => setTimeout(r, 200)); continue; }
+        else if (!await showEdited(null, false)) return false;
+        if (!same) setShow('car', false);
+        return true;
+      }
+      await new Promise(r => setTimeout(r, 40));
+    }
+    return false;
+  };
+  try { await Promise.all([S.edit.again(pick ? async () => { S.visiting = true; try { return await bring(); } finally { S.visiting = false; } } : null), pick ? null : bring()]); } catch (e) { console.error('Vice Studio', e); } finally { if (my === S.visit) S.visiting = false; }
+}
 function stageRun(got) {
   const P = window.parent.SGExtras3D;
   if (!got || !S.person || !PLACES[S.place].own) { P?.stageGone?.(); return; }
   let seen = 0, away = false;
   const blur = on => { if (on !== away) { away = on; window.frameElement?.toggleAttribute('data-away', on); } };
-  const shown = setInterval(() => {
-    if (pipes.wait || S.standing || (S.rasterFrames || 0) < 3) return;
-    clearInterval(shown); P?.staged?.();
-  }, 60);
+  const show = () => { const from = S.rasterFrames || 0, shown = setInterval(() => {
+    if (pipes.wait || S.standing || (S.rasterFrames || 0) < from + 2) return;
+    clearInterval(shown);
+    away = !!bridgeOf()?.view('person')?.vvAway?.() && !same();
+    window.frameElement?.toggleAttribute('data-away', away); P?.staged?.();
+  }, 30); };
+  const same = () => { const v = bridgeOf()?.view('person'); return !!v?.vvWho && v.vvWho() === stageAt.who; };
+  S.again = () => { seen = 0; stageAt.key = ''; show(); };
+  show();
   setInterval(async () => {
     const v = S.stage && !S.asleep && !stageAt.busy && !S.exporting && !S.standing && !document.hidden && bridgeOf()?.view('person');
     if (!v) return;
-    if (v.vvAway?.()) { blur(true); return; }
+    if (v.vvAway?.()) { blur(!same()); return; }
+    stageAt.who = v.vvWho?.();
     const fit = (away && v.vvStands) || v.vvCalm || v.vvReady;
     if (!fit()) return;
     if (!away && v.vvDone && !v.vvDone() && (performance.now() - stageAt.at < 1500 || v.vvTurns?.())) return;
@@ -3540,7 +3609,28 @@ function shadowStep() {
   shadowSum = h;
   for (const l of lamps) { l.shadow.autoUpdate = live; if (changed || !l.shadow.map) l.shadow.needsUpdate = true; }
 }
-function draw() { shadowStep(); ownStep(); pipeline.render(); }
+const eyeAt = new THREE.Matrix4(), eyeNow = new THREE.Matrix4(), wayAt = new THREE.Vector3(), wayNow = new THREE.Vector3(), stoodAt = new THREE.Vector3();
+function turned() {
+  camera.updateMatrixWorld(); eyeNow.copy(camera.matrixWorld).multiply(camera.projectionMatrixInverse);
+  const same = eyeNow.equals(eyeAt); eyeAt.copy(eyeNow); return !same;
+}
+const near = more => camera.getWorldDirection(wayNow).dot(wayAt) > (more ? 0.99985 : 0.9994) && (!more || camera.position.distanceTo(stoodAt) < 0.017 * camera.position.distanceTo(controls.target));
+const glides = m => { if (renderer.backend?.isWebGPUBackend && QS.get('glide') !== '0') glide(THREE, renderer, m, () => S.glide); };
+function draw() {
+  const can = S.up && !S.sharp && !S.photo && !S.exporting && S.depthOf && renderer.backend?.isWebGPUBackend && QS.get('between') !== '0', go = turned();
+  S.glide = can && go && !S.sweep.play;
+  if (!can) { S.mid?.drop(); return drawAll(() => pipeline.render()); }
+  const mid = S.mid ||= between(THREE, renderer), fast = S.ms && S.ms < 11.5, n = S.every ?? (fast ? 6 : 4), sure = S.every ?? (fast ? 3 : 2);
+  if (go && !S.sweep.play && !S.flameHold && !S.flamePops?.length && (S.midN = (S.midN || 0) + 1) < n && near(S.midN >= sure) && mid.show(camera, S.depthOf.value)) return;
+  S.midN = 0; camera.getWorldDirection(wayAt); stoodAt.copy(camera.position);
+  drawAll(() => mid.real(() => pipeline.render(), camera));
+}
+function drawAll(render) {
+  shadowStep(); ownStep();
+  const who = S.own && !S.photo && S.show !== 'car' && S.depthOf ? S.own.who : null;
+  who?.sift(camera);
+  try { render(); } finally { who?.sifted(S.depthOf.value, camera); }
+}
 
 function frame(now = performance.now()) {
   if (S.asleep) return;
@@ -3596,8 +3686,8 @@ function frameBody(now) {
     if (S.rasterFrames === 30 && renderer.backend?.isWebGPUBackend && !S.slowBuild && allBlack()) fallBack('the picture stayed black');
   }
   if (live) S.frames++;
-  if (live && S.at) (S.gaps ||= []).push(now - S.at);
-  S.at = live ? now : 0;
+  if (live && S.at2) (S.gaps ||= []).push((now - S.at2) / 2);
+  S.at2 = live ? S.at : 0; S.at = live ? now : 0;
   if (live !== !S.idle) { S.idle = !live; if (S.idle) hud(now, true); S.last = now; S.count = 0; }
   S.count = (S.count || 0) + (live ? 1 : 0);
   if (live && now - S.last >= 500) {
@@ -3682,8 +3772,8 @@ function sharpness() {
   mark('sharpness ' + !!S.sharp);
   reflectionScale();
   const w = innerWidth, h = innerHeight, full = Math.min(2, S.res);
-  const L = LEVELS[S.level], px = STUDIO || S.stage ? Math.min(L.px, 1.6e6) : L.px;
-  const r = S.sharp || S.exporting ? full : Math.min(full, Math.max(STUDIO ? Math.min(L.low, 0.6) : L.low, Math.sqrt(px / (w * h)))) * S.dyn;
+  const L = LEVELS[S.level], px = STUDIO || S.stage ? (L.turn || L.px) * (S.show === 'car' ? 0.8 : 1) : L.px;
+  const r = S.sharp || S.exporting ? full : Math.min(full, Math.max(STUDIO ? 0.5 : L.low, Math.sqrt(px / (w * h)))) * S.dyn;
   if (S.up && pipeline) {
     S.scale = Math.min(1, r / full);
     const was = S.scaleAt;

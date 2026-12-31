@@ -241,7 +241,7 @@ export function create(ctx = {}) {
   let den = null;
   const lite = () => { const v = rig?.viewer; return ctx.layout?.() === 'phone' || v?.quality === 'simple' || !!v?.software; };
   function wantDen() {
-    if (!rig?.renderer || den?.renderer === rig.renderer) return;
+    if (!rig?.renderer || den?.renderer === rig.renderer || finding || shop?.ready && shop.state !== 'failed' || shopWaits()) return;
     dropDen();
     const mine = den = {renderer: rig.renderer, state: 'loading', room: null, t0: 0}, THREE = rig.THREE;
     (async () => {
@@ -268,6 +268,8 @@ export function create(ctx = {}) {
     return true;
   }
   let shops = [], shop = null, shopSoon = 0;
+  let finding = !ctx.rig && typeof fetch === 'function' && !!globalThis.SGExtras3D?.stage && pref('shop', true);
+  const shopWaits = () => inShop() && !!globalThis.SGExtras3D?.shopReady?.(shopPlace(shopNow()));
   const shopNow = () => shops.find(x => x.id === pref('shopRoom', '')) || shops[0];
   const shopKey = x => SHOP + ':' + x.id;
   const byNight = x => !!x?.night && pref('shopNight', false) === true, shopPlace = x => 'own-' + x.id + (byNight(x) ? '-night' : '');
@@ -276,7 +278,9 @@ export function create(ctx = {}) {
   async function findShop() {
     if (ctx.rig || typeof fetch !== 'function' || !globalThis.SGExtras3D?.stage) return;
     try { const r = await fetch('api/extras/ownrooms'); shops = ((r.ok && (await r.json()).rooms) || []).filter(x => x.opens === 'person').map(({id, name, own, lights}) => ({id, name: own ? 'Clothes shop' : name, own, night: !!lights?.night})); } catch {  }
-    if (!shops.length || disposed) return;
+    const found = finding; finding = false;
+    if (!shops.length || disposed) { if (found && !disposed) sync(); return; }
+    if (pref('shop', true) && !noShop()) globalThis.SGExtras3D.ahead?.('person', shopPlace(shopNow()), bd);
     const s = cur();
     if (pref('shop', true) && s.mood === 'den' && s.backdrop === 'den') put({backdrop: SHOP}); else { sync(); refreshPop(); }
   }
@@ -286,11 +290,12 @@ export function create(ctx = {}) {
     const v = rig?.viewer, x = shopNow(), on = !!(x && bd && v && cur().backdrop === SHOP && !noShop());
     if (shop && (!on || shop.viewer !== v || shop.id !== x.id)) dropShop();
     if (!on || shop) return;
-    if (den?.state === 'loading' || !v.vvReady?.() || !bd.isConnected || document.hidden) { shopSoon = setTimeout(wantShop, 300); return; }
+    const ready = shopWaits();
+    if ((!ready && (den?.state === 'loading' || !v.vvReady?.())) || !bd.isConnected || document.hidden) { shopSoon = setTimeout(wantShop, 50); return; }
     const asked = () => pref('shop', null) === true, fails = pref('shopFails', 0);
     const giveUp = n => { setPref('shopFails', n % 2); if (n > 1) setPref('shop', false); put({backdrop: 'den'}); refreshPop(); };
     if (fails > 1) { giveUp(2); return; }
-    const place = shopPlace(x), mine = shop = {viewer: v, id: x.id, place, state: 'loading', fails};
+    const place = shopPlace(x), mine = shop = {viewer: v, id: x.id, place, state: 'loading', fails, ready};
     setPref('shopFails', fails + 1);
     globalThis.SGExtras3D.stage(v, bd, state => {
       if (shop !== mine) return;

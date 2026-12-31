@@ -5796,8 +5796,8 @@
   const gmLinkBtn = (id, compact = true) => m3dBtn('garment', id, {compact}) || '';
   let M3X = null, M3D_MOD = null, G3D_MOD = null;
   const m3dVer = () => (PAGE_VERSION ? '?v=' + encodeURIComponent(PAGE_VERSION) : '');
-  const m3dModule = () => (M3D_MOD ||= import('./viewer3d.js' + m3dVer())
-    .then(m => { m.setBackdrops?.(() => S.models3d?.manifest?.backdrops || null); m.setGuard?.(m3dGuard); m.setBackdropDefault?.(stLookHall() ? 'hall' : 'room'); return m; })
+  const m3dModule = () => (M3D_MOD ||= Promise.all([import('./viewer3d.js' + m3dVer()), import('./env-fast.js' + m3dVer()).catch(() => null)])
+    .then(([m]) => { m.setBackdrops?.(() => S.models3d?.manifest?.backdrops || null); m.setGuard?.(m3dGuard); m.setBackdropDefault?.(stLookHall() ? 'hall' : 'room'); return m; })
     .catch(e => { M3D_MOD = null; throw Object.assign(e, {code: 'module'}); }));
   const g3dModule = () => (G3D_MOD ||= import('./garage3d.js' + m3dVer()).catch(e => { G3D_MOD = null; throw Object.assign(e, {code: 'module'}); }));
   let GN3_MOD = null, GN3_SYNC = null;
@@ -5842,6 +5842,7 @@
     if (!again && S.models3d.assets?.gate?.state === 'ok' && m3dRefused(S.models3d)) return m3dLoad(true, true);
     M3X = null;
     if (S.manualView === 'help' || (['wardrobe', 'garage', 'npcswap', 'body'].includes(S.tab) && viewFor(S.state) === 'edit')) { S.mainKey = ''; renderMain(); }
+    else if (NW3.ahead) { if (NW3.inst) NW3.inst.update?.(); else NW3.again = true; }
   }
   let M3D_RENEWING = false;
   async function m3dRenew() {
@@ -6597,23 +6598,66 @@
   }
   function nw3Park() {
     const root = NW3.root;
-    if (!root?.isConnected || !root.moveBefore || !root.querySelector('iframe')) return;
+    if (!root?.isConnected || !root.moveBefore || NW3.ahead) return;
     const at = NW3.park ||= Object.assign(document.createElement('div'), {hidden: true});
     if (!at.isConnected) document.body.append(at);
     at.moveBefore(root, null);
   }
+  function nw3Away(root, who, file) {
+    const at = document.createElement('div');
+    at.className = 'vv-room'; at.dataset.wdxAhead = ''; at.inert = true; at.setAttribute('aria-hidden', 'true');
+    at.style.cssText = 'position:fixed;inset:0;z-index:-1;opacity:0;pointer-events:none';
+    document.body.append(at);
+    if (root.isConnected) at.moveBefore(root, null); else at.append(root);
+    NW3.ahead = {at, who, file, lang: document.documentElement.lang};
+  }
+  function nw3Keep() {
+    const root = NW3.root, who = S.wd.who === 'jason' ? 'jason' : 'lucia', x = NW3.inst?.ctx?.store?.get?.();
+    if (!x || !nw3On() || NW3.run || !root.isConnected || !root.moveBefore || x.who !== who || x.ui?.photo || root.querySelector('dialog[open]') || !window.SGExtras3D?.keeps?.()) return false;
+    nw3Away(root, who, x.file);
+    document.body.classList.remove('vv-room');
+    window.SGExtras3D.hidden();
+    return true;
+  }
+  const nw3Free = () => !(NW3.root || NW3.run || NW3.edit || !nw3On() || !slotOf(S.slot) || S.items[S.slot]?.failed || /^#wdx=/i.test(location.hash) || main.querySelector('[data-wdx-host]') || m3dPeople() === 'simple');
+  async function nw3Ahead() {
+    if (!nw3Free()) return false;
+    try { if (JSON.parse(localStorage.getItem('sg-wdx-prefs') || '{}').quick) return false; } catch {}
+    const file = S.slot;
+    await window.SGExtrasHost.looks(file);
+    if (!S.catalog) { try { S.catalog = await api('/api/items/catalog'); } catch { return false; } }
+    await m3dLoad();
+    if (S.slot !== file || !S.items[file] || !nw3Free()) return false;
+    const h = nw3Host(), root = NW3.root = document.createElement('div');
+    root.className = 'wdx-root';
+    nw3Away(root, h.who(), h.file());
+    nw3Run({...h, toast: (msg, kind) => { if (!NW3.ahead) h.toast(msg, kind); }});
+    return true;
+  }
+  const nw3AheadEnd = () => { if (NW3.ahead) nw3Close(); };
   function nw3Mount() {
-    const ph = main.querySelector('[data-wdx-host]');
-    if (!ph) { nw3Close(); return; }
+    const ph = main.querySelector('[data-wdx-host]'), early = NW3.ahead;
+    if (!ph) { if (!early && !(NW3.root && nw3Keep())) nw3Close(); return; }
+    if (early && (NW3.edit || !ph.moveBefore || early.file !== (slotOf(S.slot)?.file || '') || early.lang !== document.documentElement.lang || early.who !== (S.wd.who === 'jason' ? 'jason' : 'lucia') || /^#wdx=/i.test(location.hash))) nw3Close();
+    else if (early) {
+      NW3.ahead = null;
+      ph.moveBefore(NW3.root, null);
+      early.at.remove();
+      NW3.mod?.shown?.();
+      if (NW3.inst) nw3Reveal(); else NW3.again = true;
+    }
     if (!NW3.root) { NW3.root = document.createElement('div'); NW3.root.className = 'wdx-root'; }
     if (NW3.root.parentNode !== ph) { if (NW3.root.isConnected && ph.moveBefore) ph.moveBefore(NW3.root, null); else ph.append(NW3.root); }
     if (NW3.inst) { NW3.inst.update?.(); return; }
     if (NW3.run) { NW3.again = true; return; }
+    nw3Run(nw3Host());
+  }
+  function nw3Run(host) {
     const root = NW3.root;
     NW3.again = false;
-    NW3.run = import('./wardrobe/index.js' + m3dVer()).then(m => m.mount(root, nw3Host()))
-      .then(inst => { if (NW3.root === root) { NW3.inst = inst; nw3Reveal(); if (NW3.again) { NW3.again = false; inst?.update?.(); } } else inst?.unmount?.(); })
-      .catch(e => { console.error('New Wardrobe:', e); if (NW3.root === root) { nw3Close(); NW3.failed = String(e?.message || 'module'); S.mainKey = ''; renderMain(); } })
+    NW3.run = import('./wardrobe/index.js' + m3dVer()).then(m => { NW3.mod = m; return NW3.root === root ? m.mount(root, host) : null; })
+      .then(inst => { if (NW3.root === root) { NW3.inst = inst; if (!NW3.ahead) nw3Reveal(); if (NW3.again) { NW3.again = false; inst?.update?.(); } } else inst?.unmount?.(); })
+      .catch(e => { console.error('New Wardrobe:', e); if (NW3.root === root) { const early = NW3.ahead; nw3Close(); if (early) return; NW3.failed = String(e?.message || 'module'); S.mainKey = ''; renderMain(); } })
       .finally(() => { NW3.run = null; if (NW3.root && !NW3.inst && !NW3.failed) nw3Mount(); });
   }
   function nw3Reveal() {
@@ -6627,8 +6671,8 @@
   }
   function nw3Close() {
     try { NW3.inst?.unmount?.(); } catch (e) { console.error('New Wardrobe:', e); }
-    NW3.root?.remove();
-    NW3.root = null; NW3.inst = null;
+    NW3.root?.remove(); NW3.ahead?.at.remove();
+    NW3.root = null; NW3.inst = null; NW3.ahead = null;
   }
 
   const FS = {root: null, inst: null, run: null, mod: null};
@@ -23526,6 +23570,26 @@
     (row.querySelector('select,input') || row).focus?.({preventScroll: true});
   }
   m3dHqHigh = () => !!GE.hqNow && !!main.querySelector('.st') && !Q3.lowEnd();
+  const GE_SOON = new Set();
+  let geSoonAt = 0;
+  async function geSoon(id) {
+    const s = slotOf(S.slot), key = s && s.file + '|' + id;
+    if (!s || GE_SOON.has(key) || !mmHqOn() || navigator.connection?.saveData) return;
+    GE_SOON.add(key);
+    mmHqIndex();
+    for (let i = 0; i < 40; i++) {
+      const G = S.garage[s.file], car = G && !G.failed && !G.problem && geCars(s, gaPlan(s.file)).find(c => c.id === id), hq = car ? mmHqSpec(s.file, car) : null;
+      if (hq === 'wait') { await new Promise(r => setTimeout(r, 100)); continue; }
+      if (hq) await Promise.all([...new Set([hq.body, ...(hq.pieces || []).flatMap(p => [p.src, p.skin])].map(x => x?.url).filter(Boolean))].map(u => fetch(u).then(r => r.arrayBuffer()).catch(() => {})));
+      return;
+    }
+    GE_SOON.delete(key);
+  }
+  for (const ev of ['pointerover', 'focusin']) document.addEventListener(ev, e => {
+    const b = e.target?.closest?.('[data-act="ge-open"][data-car]');
+    clearTimeout(geSoonAt);
+    if (b) geSoonAt = setTimeout(() => geSoon(b.dataset.car).catch(() => {}), 90);
+  });
   async function geMount() {
     const host = main.querySelector('[data-ge3d-host]'), stOn = !!main.querySelector('.st');
     document.body.classList.toggle('st-open', stOn);
@@ -25730,7 +25794,7 @@
         <p>Completion items don’t move the story ahead or skip missions. Your story progress stays where it is.</p></div>
       ${compExpBar(s.file)}
       ${compSummary(s)}
-      ${missing.length ? cp3Problem(`<span>Some parts can’t be read in this save yet:</span> <span data-no-i18n>${missing.map(esc).join(', ')}</span>. <span>Everything else works.</span>`, esc(CP3_EARLY)) : ''}
+      ${missing.length ? cp3Problem(`<span>Some parts can’t be read in this save yet:</span> <span data-no-i18n>${missing.map(k => esc({sidemissions: 'optional tasks', activities2: 'more activities', waink: 'WAiNK spots'}[k] || k.replace(/[A-Z]/g, c => ' ' + c.toLowerCase()))).join(', ')}</span>. <span>Everything else works.</span>`, esc(CP3_EARLY)) : ''}
       ${checklistSections(s)}
       ${cp3Exp(s)}
       <section class="cp3-rest" aria-labelledby="cp3-rest-h"><h3 id="cp3-rest-h">More you can do</h3>
@@ -27366,7 +27430,7 @@
     money: 'Add money in the Money tab, send the save back, then spend it in the game.',
     hundred: 'This needs the whole game completed, including the story and lines that can’t be set here.',
     platinum: 'The PS5 awards this once every other trophy is earned, so there is nothing in the save to set.',
-    waink: 'The save doesn’t record which spots are scanned, so this can’t be set here.',
+    waink: 'This trophy can’t be set here, but single spots can be marked as found under Experiments on the 100% page.',
     gangs: 'A gang clear is written in several places and hands out its own rewards, so it isn’t safe to set here.',
     mirror: 'This follows your Criminal Profile and appears to be kept in the save’s copy of the trophy list, which Save Garage doesn’t edit for single trophies.',
     gym: 'The World tab takes Lucia’s strength to level 5 and Jason’s to level 4. Jason’s last level has to come from the gym in the game, because a level 5 written into the save gets stuck.',
@@ -32850,7 +32914,7 @@
   api('/api/network', {}).catch(() => {});
   poll();
   openHash();
-  window.SGExtrasHost = {S, dateLang, slotOf, draftOf, draftList, allSaved: editsSaved, wdKey, rawKey, api, toast, ic, esc, sign, isAuto: s => !!s && (s.sizeLimit != null || /sdmemory|SARC0015/i.test(s.file || '') || s.inner === 'SARC0015'),
+  window.SGExtrasHost = {S, carsSoon: () => { if (mmHqOn()) mmHqIndex(); }, outfitAhead: nw3Ahead, outfitAheadEnd: nw3AheadEnd, dateLang, slotOf, draftOf, draftList, allSaved: editsSaved, wdKey, rawKey, api, toast, ic, esc, sign, isAuto: s => !!s && (s.sizeLimit != null || /sdmemory|SARC0015/i.test(s.file || '') || s.inner === 'SARC0015'),
     gaDraft, gaTidy, carSays: vshSays, redraw: () => { S.mainKey = ''; renderMain(); renderPending(); renderCounts(); }, go: tab => { S.tab = tab; S.mainKey = ''; renderMain(); renderCounts(); window.scrollTo(0, 0); },
     find: FIND, findGo, TASKS, MORE_TOOLS, SECTIONS, view: () => (S.state ? viewFor(S.state) : ''), T, onState, xboxUI, counts: renderCounts,
     closet: closetHost, carList: s => { const X = gaIndex(S.garage[s.file]); return geCars(s, gaPlan(s.file)).filter(c => c.kind !== 'model').map(c => ({id: c.id, label: c.label, where: c.where, pic: gaPicImg(c.kind === 'add' ? gaPickModel(X.byId.get(c.model), c.a) : X.byId.get(c.model), c.v), edits: stCount(s, c)})); },

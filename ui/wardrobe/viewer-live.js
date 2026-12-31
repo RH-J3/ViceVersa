@@ -159,10 +159,28 @@ export function createLive(THREE, v, {La, Fi, Cl, Co, H, L}, {phone = false, sha
   }
   const over = mine => { mine.dispose(); if (apart === mine) apart = null; kept = null; seen = -1; };
   const kindly = f => { const t = r.getRenderTarget(), auto = r.autoClear; try { return f(); } finally { r.setRenderTarget(t); r.autoClear = auto; } };
+  async function warm(scene, cam, target, around = f => f()) {
+    const parts = [];
+    scene.traverseVisible(o => { if (o.isMesh && ![].concat(o.material).every(m => made.has(m))) parts.push(o); });
+    for (const o of parts) {
+      if (gone()) return;
+      let done = null;
+      around(() => kindly(() => { try { stage()?.ready?.(r, cam); r.setRenderTarget(target); done = built(r.compile(o, cam, scene)); } catch {} }));
+      await Promise.race([done, new Promise(q => setTimeout(q, 3000))]);
+      for (const m of [].concat(o.material)) made.add(m);
+      await nap();
+    }
+  }
+  const made = new WeakSet();
+  async function built(materials) {
+    const left = m => { const p = r.properties.get(m).currentProgram; return !!p && !p.isReady(); };
+    while (!gone() && [...materials].some(left)) await new Promise(q => setTimeout(q, 10));
+  }
   async function picture(scene, cam, w, h, {passes = PICTURE[kind], glow = null, mono = false, ...how} = {}) {
     const mine = apart = Fi.createFilm(THREE, r, {kind, size: {w, h}});
     const out = new THREE.WebGLRenderTarget(w, h, {depthBuffer: false}), px = new Uint8Array(w * h * 4);
     try {
+      if (v.vvHushed) await warm(scene, cam, mine.target || film.target, how.around);
       const S = await expose(mine, scene, cam, {passes, ...how});
       if (!S) return null;
       kindly(() => mine.develop(out, {...S, mono, from: glow, whole: true}));
@@ -189,7 +207,7 @@ export function createLive(THREE, v, {La, Fi, Cl, Co, H, L}, {phone = false, sha
       const t = r.getRenderTarget();
       let done = null;
       r.setRenderTarget(film.target);
-      try { done = r.compileAsync(obj, camera, scene); } finally { r.setRenderTarget(t); }
+      try { done = built(r.compile(obj, camera, scene)); } finally { r.setRenderTarget(t); }
       await done;
     },
     shed() { film.shed(); lamps.shed(); },

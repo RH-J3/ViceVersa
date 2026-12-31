@@ -472,7 +472,7 @@ export function floorShade(made, renderer) {
       }
       if (S.done >= S.todo || ask) { renderer.autoClear = true; renderer.setRenderTarget(ask ? spare : out); lastQ.render(renderer); if (S.rows.length) { renderer.setRenderTarget(ask ? spare : under); lastUQ.render(renderer); } if (!ask) { made.shadeT.value = out.texture; made.underT.value = under.texture; U.under.value = S.rows.length ? 1 : 0; U.shadeAt.value.copy(at.value); U.shade.value = 1; } }
     });
-    if (ask) S.done = 0;
+    if (ask) S.done = 0; else if (S.done >= S.todo) for (const t of [sum, mask, underSum]) t.dispose();
     return S.done < S.todo;
   };
   S.relight = to => { lamps = to.lamps || []; };
@@ -496,11 +496,11 @@ function smokeT(S = 32) {
   return cloudT;
 }
 
-export function airNode(made, depth, camera, steps = 40) {
+export function airNode(made, depth, camera, steps = 40, keep = null) {
   const {U, light, room} = made, h = light.haze, t = new THREE.Data3DTexture(new Uint16Array(light.buf, h.at[0], h.at[1] / 2), ...h.size);
   Object.assign(t, {format: THREE.RGBAFormat, type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, unpackAlignment: 1, needsUpdate: true}); made.airT = t;
   const A = made.air = {thick: uniform(0.02), gain: uniform(1), sun: uniform(1), far: uniform(0), wisps: uniform(0), drift: uniform(0)}, smoke = smokeT(), lo = vec3(...h.lo), box = vec3(...h.hi.map((v, i) => v - h.lo[i])), world = uniform(camera.matrixWorld), back = uniform(camera.projectionMatrixInverse), sun = light.sun;
-  return Fn(([colour]) => {
+  const march = Fn(() => {
     const v = getViewPosition(screenUV, depth.sample(screenUV).r, back), M = U.inv.mul(world), a = M.mul(vec4(0, 0, 0, 1)).xyz.toVar(), b = M.mul(vec4(v, 1)).xyz, way = b.sub(a), len = min(length(way), 45).toVar(), d = normalize(way).toVar();
     const fwd = d.greaterThanEqual(0), safe = fwd.select(max(d, vec3(1e-4)), min(d, vec3(-1e-4))), p0 = lo.sub(a).div(safe), p1 = lo.add(box).sub(a).div(safe), n0 = min(p0, p1), n1 = max(p0, p1);
     const from = max(max(n0.x, max(n0.y, n0.z)), 0).toVar(), to = max(min(min(n1.x, min(n1.y, n1.z)), len), from).toVar(), span = to.sub(from), sum = vec3(0).toVar();
@@ -515,7 +515,18 @@ export function airNode(made, depth, camera, steps = 40) {
       const w = texture3D(smoke, p.mul(vec3(0.07, 0.34, 0.11)).add(vec3(A.drift, 0, A.drift.mul(0.4)))).level(0).r.mul(0.65).add(texture3D(smoke, p.mul(vec3(0.19, 0.81, 0.27)).add(vec3(A.drift.mul(-1.7), A.drift.mul(0.3), 0))).level(0).r.mul(0.35));
       sum.addAssign(f.mul(exp(tm.mul(A.thick).negate())).mul(t1.sub(t0)).mul(w.sub(0.5).mul(A.wisps).add(1).max(0.05)));
     });
-    return vec4(colour.rgb.mul(exp(len.mul(A.thick).negate())).add(sum.mul(A.thick).mul(0.25).mul(A.gain)), colour.a);
+    return vec4(sum, len);
+  });
+  const lay = (colour, v) => vec4(colour.rgb.mul(exp(v.w.mul(A.thick).negate())).add(v.rgb.mul(A.thick).mul(0.25).mul(A.gain)), colour.a);
+  if (!keep) return Fn(([colour]) => lay(colour, march()));
+  const T = keep(march()), few = uniform(new THREE.Vector2(1, 1)).onRenderUpdate((_, self) => { const i = T.value.image; self.value.set(i.width, i.height); });
+  return Fn(([colour]) => {
+    const long = q => min(length(getViewPosition(q, depth.sample(q).r, back)), 45), own = long(screenUV).toVar(), at = screenUV.mul(few).sub(0.5).toVar(), lo = floorNode(at).toVar(), f = at.sub(lo).toVar(), sum = vec3(0).toVar(), n = float(0).toVar();
+    for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+      const s = T.sample(lo.add(vec2(x + 0.5, y + 0.5)).div(few)).toVar(), w = (x ? f.x : f.x.oneMinus()).mul(y ? f.y : f.y.oneMinus()).add(1e-3).div(abs(s.w.sub(own)).div(own.mul(0.02).add(0.02)).add(1)).toVar();
+      sum.addAssign(s.rgb.mul(w)); n.addAssign(w);
+    }
+    return lay(colour, vec4(sum.div(n), own));
   });
 }
 

@@ -32,7 +32,7 @@ export function create(ctx = {}, b = {}) {
   let gone = false, lastPick = null, pickedAt = 0, dockWas = null;
   const shell = () => el?.closest?.('[data-wdx-shell]') || null;
   const layout = () => { try { return ctx.layout?.() || 'desktop'; } catch { return 'desktop'; } };
-  const docked = () => ['desktop', 'compact'].includes(layout()) && !!document.body?.classList.contains('vv-room') && !store?.get?.().ui?.photo;
+  const docked = () => ['desktop', 'compact'].includes(layout()) && (!!document.body?.classList.contains('vv-room') || !!shell()?.closest?.('[data-wdx-ahead]')) && !store?.get?.().ui?.photo;
   const phone = () => layout() === 'phone', strip = () => phone() || layout() === 'tablet';
 
   const cats = () => ctx.exports?.data?.CATEGORIES || [], subs = () => ctx.exports?.data?.SUBS || [];

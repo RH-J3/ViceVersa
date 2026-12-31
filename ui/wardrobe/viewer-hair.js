@@ -7,6 +7,8 @@ export const LOD = Object.freeze({px: 0.75, min: 0.05, strands: 2000});
 export const LIVE_SEGS = Object.freeze({desktop: 220000, phone: 90000, slow: 9000});
 let liveOverride = 0;
 export const liveSegs = phone => liveOverride || LIVE_SEGS[phone === 'slow' ? 'slow' : phone ? 'phone' : 'desktop'];
+let turning = true;
+export function setTurning(on) { turning = !!on; }
 export function setLiveSegs(n) { liveOverride = Math.max(0, n | 0); }
 export function lodShare(pxWide, {px = LOD.px, min = LOD.min} = {}) {
   if (!(pxWide > 0)) return 1;
@@ -464,7 +466,7 @@ export function ribbonsOf(THREE, s, {shared, msaa = true, tier = 'web', phone = 
   geo.boundingSphere = s.sphere.clone();
   geo.boundingSphere.radius += 0.01;
   geo.userData.sgHairSegments = segs;
-  const on = slot !== 'lashes' && ns >= LOD.strands, all = Math.max(segs, fileSegs || 0) * K;
+  const on = slot !== 'lashes' && ns >= (phone === 'slow' ? 60 : LOD.strands), all = Math.max(segs, fileSegs || 0) * K;
   geo.userData.sgLod = {strands: ns, cum, w: wSum / Math.max(1, segs * 2), K, M, seg, bend, on, cap: on ? Math.min(1, liveSegs(phone) / all) : 1, from: from0, sets: new Map([[0, whole]])};
   geo.userData.sgWhole = whole;
   const mesh = new THREE.Mesh(geo, hairMaterial(THREE, shared, {msaa, clones: K, slices: M, lamps}));
@@ -524,7 +526,7 @@ export function hairLod(THREE) {
     if (U.sgCuts) { U.sgCuts.value = cuts; geometry.setDrawRange(0, cuts * 6); }
     if (U.sgCap) { share = Math.min(share, U.sgCap.value / Math.max(1, L.cum[L.strands] * L.K)); material.uniformsNeedUpdate = true; }
     else if (U.sgLampN) share = Math.min(share, Math.max(L.cap ?? 1, U.sgLive?.value ?? 1));
-    else if (!(U.sgStochastic?.value > 0.5)) share = Math.min(share, L.cap ?? 1);
+    else if (turning && !(U.sgStochastic?.value > 0.5)) share = Math.min(share, L.cap ?? 1);
     const n = Math.max(1, Math.min(L.strands, Math.round(share * L.strands)));
     const parts = U.sgTurn && !U.sgCap ? Math.min(8, Math.ceil(L.strands / n - 0.001)) : 1, first = parts > 1 ? Math.round(Math.floor(U.sgTurn.value * parts) * (L.strands - n) / (parts - 1)) : 0;
     if (L.from && (L.first || 0) !== first) {

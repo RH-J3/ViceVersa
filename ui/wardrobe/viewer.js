@@ -31,6 +31,7 @@ export function stillGone(gone, want) {
   return gone.filter(id => !w.has(id));
 }
 
+export const preload = v => Promise.all(['./avatar-stream', './viewer-hair', './viewer-look', './viewer-camera', './viewer-stances', './viewer-still', './viewer-npc', './viewer-idle', './viewer-dress', './viewer-tattoo', './viewer-live', './viewer-lamps', './viewer-film', './viewer-cloth', './viewer-coat', './viewer-fit', './viewer-brow', './viewer-muscle', './viewer-style', './viewer-body', './worn-wrap', './viewer-groom', './off-page', './viewer-zones', './viewer-skinplaces', './viewer-press', '../studio-layers'].map(n => import(`${n}.js${v}`)));
 export function create(ctx = {}) {
   const bus = ctx.bus, store = ctx.store, host = ctx.host || {};
   const t = (s, ...a) => (ctx.t ? ctx.t(s, ...a) : String(s).replace(/\{(\d+)\}/g, (m, i) => a[i] ?? m));
@@ -338,6 +339,8 @@ export function create(ctx = {}) {
     c.addEventListener('start', () => { cam.active = true; cam.moved = true; cam.tween = null; view.wake?.(); });
     c.addEventListener('end', () => { cam.active = false; view.wake?.(); });
     view.scene.background = null;
+    view.vvTurning = on => { M.H.setTurning(on); syncShared(); };
+    if (view.software) view.vvTurning(false);
     view.drawHook = live ? (r, sc, c) => (base ? live.draw(sc, c, {posed: idle.active && idle.amp > 0, fading: fades.size > 0, want: phone() ? 13 : 11}) : null) : stillDraw;
     makeContact();
     try { stage?.apply?.(three()); } catch (e) { emit('error', {module: NAME, code: 'stage', detail: String(e?.message || e)}); }
@@ -664,8 +667,8 @@ export function create(ctx = {}) {
           });
         }
         V.shareTree(obj);
-        await L.uploadTextures(v.renderer, obj, slicer);
-        try { if (v.renderer && v === view) await Promise.race([live ? live.ready(obj, v.camera, v.scene, {base: kind === 'base', item, face: faceU}) : v.renderer.compileAsync(obj, v.camera, v.scene), new Promise(r => setTimeout(r, live ? 4000 : 1500))]); } catch {  }
+        if (!v.vvHushed) await L.uploadTextures(v.renderer, obj, slicer);
+        try { if (v.renderer && v === view && !v.vvHushed) await Promise.race([live ? live.ready(obj, v.camera, v.scene, {base: kind === 'base', item, face: faceU}) : v.renderer.compileAsync(obj, v.camera, v.scene), new Promise(r => setTimeout(r, live ? 4000 : 1500))]); } catch {  }
         const bytes = S.estimateBytes(obj);
         const entry = {root: obj, bytes, tier, segs, roots, url: src.url, tones, brows};
         if (v !== view) { freeTemplate(entry); throw abortErr(); }
@@ -940,7 +943,7 @@ export function create(ctx = {}) {
       C = M.N.charFor(C, n) || C;
       if (hair?.hair && hair.strands) C = {...C, hair: hair.hair, ...(hair.ramps?.hair ? {ramps: {...C.ramps, hair: hair.ramps.hair}} : {})};
     }
-    const v = view;
+    const v = view; if (!v) return;
     const job = ++dressJob;
     dressCtl?.abort(); cancelHd();
     for (const l of loading.values()) l.ctl.abort();
@@ -1363,7 +1366,7 @@ export function create(ctx = {}) {
   const coverCache = new Map();
   let coverRun = 0, coverBusy = false, coverTimer = 0;
   let coverMiss = 0;
-  function coverSoon() { clearTimeout(coverTimer); coverTimer = setTimeout(() => { coverTimer = 0; coverAll().catch(e => { coverBusy = false; if (e instanceof TypeError && coverMiss++ < 5) coverSoon();
+  function coverSoon() { clearTimeout(coverTimer); coverTimer = setTimeout(() => { if (view?.vvAwaited?.()) { coverSoon(); return; } coverTimer = 0; coverAll().catch(e => { coverBusy = false; if (e instanceof TypeError && coverMiss++ < 5) coverSoon();
     else if (!isAbort(e)) emit('error', {module: NAME, code: 'cover', quiet: true, detail: String(e?.message || e)}); }); }, 30); }
   const attrIds = new WeakMap();
   let attrNext = 0;
@@ -2417,9 +2420,11 @@ export function create(ctx = {}) {
     const plus = hdplus(), repaired = !plus && M.S.hdplusOk(chars()) && !phone() && !m3d.hair && m3d.hdp?.size > 0 && m3d.hd?.size > 0 && m3d.hdp.size <= m3d.hd.size * 1.25;
     return M.S.tiersFor(srcOf(m3d), quality, {hdplus: plus || repaired}).pop() || null;
   }
+  let hdLater = 0;
   function startHd() {
     if (!view?.renderer || !base) return;
     if (!hdWanted()) { cancelHd(); emitProgress(); return; }
+    if (view.vvAwaited?.()) { clearTimeout(hdLater); hdLater = setTimeout(startHd, 120); return; }
     const {S} = M, plus = hdplus();
     const best = (src, o = {}) => { const t = S.tiersFor(src, quality, {hdplus: plus, ...o}); return t[t.length - 1] || null; };
     const plan = new Map(), target = new Map();
@@ -2723,7 +2728,7 @@ export function create(ctx = {}) {
     const H = dom.canvas?.clientHeight || 0;
     if (!H) return {bottom: 0, top: 0};
     const bar = dom.view?.querySelector('.wdx-cams')?.offsetHeight || 0;
-    if (typeof document !== 'undefined' && document.body?.classList.contains('vv-room')) {
+    if (typeof document !== 'undefined' && (document.body?.classList.contains('vv-room') || dom.canvas.closest?.('[data-wdx-ahead]'))) {
       const r = dom.canvas.getBoundingClientRect(), at = q => document.querySelector(q)?.getBoundingClientRect(), bar = at('.wdx-bar'), who = at('.wdx-bar .wdx-chars-b') || at('.wdx-bar .wdx-who');
       const portrait = ['three-quarter', 'upper'].includes(name), beside = who && who.right < r.left + r.width / 2 - H * (name === 'face' ? 0.24 : name === 'upper' ? 0.13 : 0.08);
       const top = bar ? (beside ? bar.top - 8 : bar.bottom + 6) - r.top : 0, foot = portrait ? 0 : r.bottom - (at('.wdx-wearbox')?.top || r.bottom);

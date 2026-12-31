@@ -278,5 +278,6 @@ export function initEdit({showCar, changed: differs, say, first = null, preview 
   tab.addEventListener('click', () => show(!open));
   $('sn-edit-close').addEventListener('click', () => show(false));
   tab.hidden = !usable();
-  return {show, get open() { return open; }, go: lay.go, get cars() { return cars; }};
+  const anew = async pick => { first = pick; chose = false; asked = false; last = ''; stampSeen = -1; picked = shown = false; busy.hidden = true; obs?.disconnect(); obs = null; if (cars) setCars(false); await show(true); };
+  return {show, again: anew, get open() { return open; }, go: lay.go, get cars() { return cars; }};
 }

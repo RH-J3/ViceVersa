@@ -43,6 +43,7 @@
 .wdx-lt-bd[data-vv-back="den"] ~ .wdx-view .wdx-msg:not(:has(button:not([hidden]))) { padding: 0; border: 0; background: none; text-shadow: 0 1px 12px #000, 0 0 3px rgb(0 0 0 / .8); }
 .wdx-lt-bd[data-vv-back="shop"] ~ .wdx-view > .wdx-canvas > canvas { opacity: 0; transition: opacity .45s; }
 .wdx-lt-bd[data-vv-back="shop"] ~ .wdx-view .wdx-ghost { inset: 0; inline-size: auto; translate: none; border-radius: 0; mask-image: none; animation: none; background: none; }
+.vv-room .wdx .wdx-stage.wdx-stage[data-vv-shop], .wdx .wdx-stage[data-vv-shop] > .wdx-lt-bd { background: none !important; }
 .vv-sn-stage { transition: filter .35s, scale .35s; }
 .vv-sn-stage[data-away] { filter: blur(22px) brightness(.7); scale: 1.06; }
 .wdx-lt-bd[data-vv-back="shop"] ~ .wdx-view .wdx-msg:not(:has(button:not([hidden]))) { padding: 0; border: 0; background: none; text-shadow: 0 1px 12px #000, 0 0 3px rgb(0 0 0 / .8); }

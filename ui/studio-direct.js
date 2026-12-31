@@ -129,7 +129,7 @@ export function lookKey(viewer) {
       const g = o.geometry;
       add(o.name);
       if (strands(o)) add('hair' + sample(g.attributes.iA.data.array) + dyeOf(o) + rampOf(o));
-      for (const k of [...KEEP, ...LOOK]) { const a = g.attributes[k]; if (a) add(k + sample(a.isInterleavedBufferAttribute ? a.data.array : a.array)); }
+      for (const k of [...KEEP, ...LOOK]) { const a = k === 'normal' ? null : g.attributes[k]; if (a) add(k + sample(a.isInterleavedBufferAttribute ? a.data.array : a.array)); }
       add(sample(g.index?.array)); add(g.drawRange.start + ',' + g.drawRange.count);
       for (const e of o.matrixWorld.elements) add(e.toFixed(4));
       for (const m of [].concat(o.material)) {

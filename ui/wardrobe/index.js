@@ -363,7 +363,15 @@ function applyUi(ctx) {
   const hide = L === 'phone' ? {looks: sh.dataset.wdxPanel !== 'looks', browse: sh.dataset.wdxPanel !== 'browse', wearing: me.ui.full && sh.dataset.wdxPanel !== 'wearing'}
     : {looks: side !== 'looks' || shut, browse: side !== 'browse' || shut, wearing: false};
   for (const [k, off] of Object.entries(hide)) { const p = q(ctx, `[data-wdx-panel-of="${k}"]`); if (p) p.inert = off || !!ui.photo; }
-  if (typeof document !== 'undefined') document.body?.classList.toggle('vv-room', document.body.classList.contains('vm-on') && L !== 'phone' && !quick);
+  if (typeof document !== 'undefined' && !isAhead(ctx.root)) document.body?.classList.toggle('vv-room', document.body.classList.contains('vm-on') && L !== 'phone' && !quick);
+}
+
+const isAhead = root => !!root?.closest?.('[data-wdx-ahead]');
+export function shown() {
+  const go = () => { if (done) return; done = true; if (current) { setLayout(current.ctx, window.innerWidth); applyUi(current.ctx); } globalThis.SGExtras3D?.shown?.(); };
+  let done = false;
+  if (current && layoutFor(window.innerWidth) !== 'phone') document.body.classList.add('vv-room');
+  requestAnimationFrame(go); setTimeout(go, 120);
 }
 
 function setLayout(ctx, width) {
@@ -887,6 +895,7 @@ function gripHandlers(ctx, grip) {
   return () => { grip.removeEventListener('pointerdown', down); grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up); };
 }
 
+export const preload = () => { const v = query(); return Promise.all(MODULES.map(n => import(`./${n}.js${v}`))).then(l => l[MODULES.indexOf('viewer')]?.preload?.(v)); };
 export async function mount(root, host = {}) {
   if (current) unmount();
   const abort = new AbortController(), v = query();
@@ -1054,7 +1063,7 @@ export async function mount(root, host = {}) {
   root.addEventListener('change', onChange);
   root.addEventListener('keydown', onKey);
   root.addEventListener('input', onInput);
-  if (typeof document !== 'undefined') document.addEventListener('paste', e => onPaste(ctx, e), {signal: abort.signal});
+  if (typeof document !== 'undefined') document.addEventListener('paste', e => { if (!isAhead(root)) onPaste(ctx, e); }, {signal: abort.signal});
   me.offs.push(() => root.removeEventListener('click', onClick), () => root.removeEventListener('change', onChange), () => root.removeEventListener('keydown', onKey),
     () => root.removeEventListener('input', onInput));
   const grip = q(ctx, '[data-wdx-grip]');

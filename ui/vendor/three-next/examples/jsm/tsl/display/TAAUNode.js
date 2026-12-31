@@ -525,6 +525,7 @@ class TAAUNode extends Node {
 			const sumWeight = float( 0 ).toVar();
 			const moment1 = vec4( 0 ).toVar();
 			const moment2 = vec4( 0 ).toVar();
+			const sumBox = float( 0 ).toVar();
 
 			// size the kernel in output pixels while the history is valid (FSR 2)
 
@@ -541,7 +542,8 @@ class TAAUNode extends Node {
 
 				const tap = closestTap.add( ivec2( x, y ) );
 				const tapCenter = vec2( tap ).add( vec2( 0.5 ).add( this._jitterOffset ) );
-				const delta = pIn.sub( tapCenter ).mul( kernelScale );
+				const away = pIn.sub( tapCenter ).toConst();
+				const delta = away.mul( kernelScale );
 				const d2 = delta.dot( delta );
 
 				// FSR 2's Lanczos2ApproxSq, factored as (1 - d²) (1 - d² / 4)³.
@@ -568,8 +570,12 @@ class TAAUNode extends Node {
 				sumColor.addAssign( c.mul( w ) );
 				sumWeight.addAssign( w );
 
-				moment1.addAssign( c );
-				moment2.addAssign( c.pow2() );
+				// Vice Versa: moments weighted by distance
+
+				const box = away.dot( away ).div( 2.25 ).oneMinus().max( 0 ).pow2().toConst();
+				moment1.addAssign( c.mul( box ) );
+				moment2.addAssign( c.pow2().mul( box ) );
+				sumBox.addAssign( box );
 
 			}
 
@@ -582,7 +588,7 @@ class TAAUNode extends Node {
 
 			// variance clipping using the moments we just gathered
 
-			const N = float( offsets.length );
+			const N = sumBox;
 			const mean = moment1.div( N );
 			const motionFactor = uvNode.sub( historyUV ).mul( inputSizeF ).length().div( this.maxVelocityLength ).saturate();
 			const varianceGamma = mix( 0.5, 1, motionFactor.oneMinus().pow2() );
@@ -590,7 +596,28 @@ class TAAUNode extends Node {
 			const minColor = mean.sub( variance );
 			const maxColor = mean.add( variance );
 
-			const historyColor = toSeen( clampHalfFloat( historyNode.sample( historyUV ) ) );
+			// Vice Versa: history read with a Catmull-Rom filter (Jimenez, "Filmic SMAA", 2016)
+
+			const historySize = vec2( historyNode.size() );
+			const historyAt = historyUV.mul( historySize ).toConst();
+			const texel1 = historyAt.sub( 0.5 ).floor().add( 0.5 ).toConst();
+			const f = historyAt.sub( texel1 ).toConst();
+			const w0 = f.mul( f.mul( f.mul( - 0.5 ).add( 1 ) ).sub( 0.5 ) ).toConst();
+			const w1 = f.mul( f ).mul( f.mul( 1.5 ).sub( 2.5 ) ).add( 1 ).toConst();
+			const w2 = f.mul( f.mul( f.mul( - 1.5 ).add( 2 ) ).add( 0.5 ) ).toConst();
+			const w3 = f.mul( f ).mul( f.mul( 0.5 ).sub( 0.5 ) ).toConst();
+			const w12 = w1.add( w2 ).toConst();
+			const at0 = texel1.sub( 1 ).div( historySize ).toConst();
+			const at12 = texel1.add( w2.div( w12 ) ).div( historySize ).toConst();
+			const at3 = texel1.add( 2 ).div( historySize ).toConst();
+			const read = ( x, y ) => toSeen( clampHalfFloat( historyNode.sample( vec2( x, y ) ) ) );
+			const wT = w12.x.mul( w0.y ).toConst(), wL = w0.x.mul( w12.y ).toConst(), wC = w12.x.mul( w12.y ).toConst(), wR = w3.x.mul( w12.y ).toConst(), wB = w12.x.mul( w3.y ).toConst();
+			const reads = [ read( at12.x, at0.y ), read( at0.x, at12.y ), read( at12.x, at12.y ), read( at3.x, at12.y ), read( at12.x, at3.y ) ].map( c => c.toConst() );
+
+
+			const historyColor = reads[ 0 ].mul( wT ).add( reads[ 1 ].mul( wL ) ).add( reads[ 2 ].mul( wC ) ).add( reads[ 3 ].mul( wR ) ).add( reads[ 4 ].mul( wB ) )
+				.div( wT.add( wL ).add( wC ).add( wR ).add( wB ) )
+				.clamp( reads.reduce( ( a, c ) => a.min( c ) ), reads.reduce( ( a, c ) => a.max( c ) ) ).toConst();
 			const clippedHistoryColor = clipAABB( mean.clamp( minColor, maxColor ), historyColor, minColor, maxColor );
 
 			// Current weight. Under TAAU a single input frame covers less of

@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {FABRICS, metresPerUv} from './wardrobe/viewer-cloth.js';
 import {Fn, If, attribute, uniform, varying, texture, positionGeometry, positionPrevious, positionWorld, normalWorldGeometry, modelWorldMatrix, modelWorldMatrixInverse, cameraPosition, screenCoordinate, vertexIndex, instanceIndex, faceDirection, uv, varyingProperty,
-  vec2, vec3, vec4, ivec2, float, int, mix, dot, cross, normalize, reflect, max, min, abs, pow, exp, sqrt, inverseSqrt, length, saturate, smoothstep, step, sin, cos, fract, floor, sign, atan, clamp, log2, exp2, dFdx, dFdy} from 'three/tsl';
+  vec2, vec3, vec4, ivec2, float, int, mix, dot, cross, normalize, reflect, max, min, abs, pow, exp, sqrt, inverseSqrt, length, saturate, smoothstep, step, sin, cos, fract, floor, ceil, sign, atan, clamp, log2, exp2, dFdx, dFdy, select, storage, uint, atomicAdd, atomicLoad, atomicStore} from 'three/tsl';
 
 const ROW = 1024, WIDE = 1024, KEY = 2048, DOME = 96, LUM = vec3(0.2126, 0.7152, 0.0722), lum = c => dot(c, LUM);
 const first = o => [].concat(o.userData.vvWas || o.material)[0], files = o => o.userData.vvGeo || o.geometry;
@@ -324,9 +324,9 @@ export function gather(roots, inv, {skip = () => false, people = []} = {}) {
 
 const SHEAF = 256, NOBODY = [0.0024, 0.6, 1, 9, 0.9];
 const kindsOf = (g, n) => {
-  const {slot, wide = 1, thin = 1, apart = 0} = g.of.userData.strands, k = m => thin * g.more / Math.max(1, Math.min(m, n));
+  const {slot, wide = 1, thin = 1, apart = 0} = g.of.userData.strands, FEW = n > 5 ? FINE : n > 1 ? FINE / 2 : FINE / 4, k = m => thin * g.more / Math.max(1, Math.min(m, n));
   if (g.short) { const c = slot === 'beard' ? 3 : 4; return [Math.max(slot === 'beard' ? 0.0005 : 0.0008, apart), STUB * (slot === 'beard' ? 1.4 : 1) * thin * g.more / c, 0.35, c, 1]; }
-  return g.fuzz ? [Math.max(0.0006, Math.min(0.0025, apart)), thin * g.more / FINE, 0.6, FINE, 1] : slot === 'hair' ? [0.0024, 0.6 * wide, 1, 9, 0.9] : slot === 'beard' ? [0.0007, k(3), 0.5, 3, 0.55] : slot === 'brows' ? [Math.max(0.0003, apart), thin * g.more / FINE, 0.25, FINE, 1] : [0, thin, 0.3, 1, 0.5];
+  return g.fuzz ? [Math.max(0.0006, Math.min(0.0025, apart)), thin * g.more / FEW, 0.6, FEW, 1] : slot === 'hair' ? [0.0024, 0.6 * wide, 1, 9, 0.9] : slot === 'beard' ? [0.0007, k(3), 0.5, 3, 0.55] : slot === 'brows' ? [Math.max(0.0003, apart), thin * g.more / FEW, 0.25, FEW, 1] : [0, thin, 0.3, 1, 0.5];
 };
 const FINE = 8, STUB = 1.6, sheer = g => { const {slot, fuzz} = g.userData.strands; return !!fuzz || slot === 'brows' || cropped(g); }, copies = (g, n) => (g.sheer ? g.how[3] : Math.min(n, g.how[3]));
 let sheaf = null;
@@ -347,6 +347,74 @@ function strands(of) {
   const pieces = piecesOf(of), S = of.userData.strands.S, L = pick(of); let fine = 0;
   for (let i = 0; i < pieces; i++) { const h = (L ? L[i] : i) * 6; fine += (S[h + 4] + S[h + 5]) / 2; }
   return Object.assign(g, {of, pieces, more: of.attributes.position.count / 8 / pieces, fine: fine / Math.max(1, pieces), slot: of.userData.strands.slot, fuzz: !!of.userData.strands.fuzz, sheer: sheer(of), short: cropped(of)});
+}
+
+const SIFTED = 1 << 20, SLOTS = 12, CELL = 4;
+function sieve(renderer, U, posT) {
+  if (!renderer.backend.isWebGPUBackend || /[?&]sieve=0\b/.test(location.search)) return null;
+  const listed = new THREE.StorageBufferAttribute(new Uint32Array(SIFTED), 1), found = new THREE.StorageBufferAttribute(new Uint32Array(SLOTS * 2), 1), tally = new THREE.StorageBufferAttribute(new Uint32Array(SLOTS), 1);
+  const list = storage(listed, 'uint', SIFTED), count = storage(found, 'uint', SLOTS * 2), adds = storage(tally, 'uint', SLOTS).toAtomic();
+  const far = new THREE.RenderTarget(1, 1, {depthBuffer: false, type: THREE.HalfFloatType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter}); far.texture.generateMipmaps = false;
+  const farT = texture(far.texture), now = uniform(new THREE.Matrix4()), was = uniform(new THREE.Matrix4()), lens = uniform(new THREE.Vector2()), size = uniform(new THREE.Vector2(1, 1)), all = uniform(1), apart = uniform(0.007), slots = [];
+  const depthT = texture(new THREE.DepthTexture(1, 1)), quad = new THREE.QuadMesh(), mat = new THREE.NodeMaterial(); mat.name = 'hair cells'; mat.depthTest = mat.depthWrite = false;
+  mat.fragmentNode = Fn(() => {
+    const at = ivec2(screenCoordinate.xy).mul(CELL).toVar(), end = ivec2(depthT.size(0)).sub(1), d = float(0).toVar();
+    for (let y = 0; y < CELL; y++) for (let x = 0; x < CELL; x++) d.assign(max(d, depthT.load(min(at.add(ivec2(x, y)), end)).r));
+    return vec4(min(lens.y.div(lens.x.sub(d).max(1e-6)), 1e4), 0, 0, 1);
+  })();
+  quad.material = mat;
+  const slot = i => slots[i] ||= (() => {
+    const base = uniform(0, 'uint'), pieces = uniform(1, 'uint'), copies = uniform(1), args = new THREE.IndirectStorageBufferAttribute(new Uint32Array([SHEAF * 6, 0, 0, 0, 0]), 1), draw = storage(args, 'uint', 5), me = uint(i), xy = k => ivec2(int(k.mod(ROW)), int(k.div(ROW)));
+    const hides = p => {
+      const c = was.mul(p).toVar(), q = c.xy.div(c.w).mul(vec2(0.5, -0.5)).add(0.5).toVar(), at = ivec2(floor(q.mul(size).sub(0.5))).toVar(), end = ivec2(size).sub(1), z = float(0).toVar();
+      for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) z.assign(max(z, farT.load(clamp(at.add(ivec2(x, y)), ivec2(0), end)).r));
+      return c.w.greaterThan(0.01).and(q.x.greaterThan(0)).and(q.y.greaterThan(0)).and(q.x.lessThan(1)).and(q.y.lessThan(1)).and(c.w.sub(apart).greaterThan(z));
+    };
+    const sift = Fn(() => {
+      const k = base.add(instanceIndex.mul(2)).toVar(), a = U.fwd.mul(vec4(posT.load(xy(k)).xyz, 1)).toVar(), b = U.fwd.mul(vec4(posT.load(xy(k.add(1))).xyz, 1)).toVar(), m = a.add(b).mul(0.5).toVar();
+      const c = now.mul(m).toVar(), wide = c.w.mul(1.05).add(length(b.xyz.sub(a.xyz)).add(0.02).mul(3));
+      If(instanceIndex.lessThan(pieces).and(c.w.greaterThan(0.005)).and(abs(c.x).lessThan(wide)).and(abs(c.y).lessThan(wide)), () => {
+        If(all.greaterThan(0.5).or(hides(a).and(hides(b)).and(hides(m)).not()), () => { list.element(base.div(2).add(atomicAdd(adds.element(me), uint(1)))).assign(instanceIndex); });
+      });
+    })().computeKernel([64]), sum = Fn(() => {
+      const n = atomicLoad(adds.element(me)).toVar();
+      const drawn = uint(ceil(float(n).mul(copies))).toVar();
+      count.element(me).assign(n); count.element(me.add(SLOTS)).assign(drawn); atomicStore(adds.element(me), uint(0));
+      draw.element(1).assign(drawn.add(SHEAF - 1).div(SHEAF));
+    })().computeKernel([1]);
+    return {base, pieces, copies, args, sift, sum};
+  })();
+  const seen = storage(listed, 'uint', SIFTED).toReadOnly(), many = storage(found, 'uint', SLOTS * 2).toReadOnly(), P = new THREE.Matrix4(), eye = new THREE.Vector3(), way = new THREE.Vector3(), eye1 = new THREE.Vector3(), way1 = new THREE.Vector3();
+  let fresh = 0, on = [], sized = '';
+  return {
+    seen, many, slot: uniform(-1, 'int').onObjectUpdate(({object}) => object?.geometry.indirect ? object.geometry.sieved : -1),
+    forget() { fresh = 0; },
+    run(hairs, camera, copiesOf, rest) {
+      on = []; apart.value = rest ? 0.014 : 0.007;
+      camera.updateMatrixWorld(); now.value.multiplyMatrices(P.copy(camera.projectionMatrix), camera.matrixWorldInverse);
+      camera.getWorldPosition(eye); camera.getWorldDirection(way);
+      all.value = fresh && eye.distanceTo(eye1) < 0.35 && way.dot(way1) > 0.985 ? 0 : 1;
+      const sifts = [], sums = [];
+      for (const o of hairs) {
+        const g = o.geometry, at = o.userData.vvAt;
+        if (!o.visible || !g.pieces || !(at >= 0) || at / 2 + g.pieces > SIFTED || on.length >= SLOTS) continue;
+        const s = slot(on.length); s.base.value = at; s.pieces.value = g.pieces; s.copies.value = copiesOf(g);
+        s.sift.dispatchSize = [Math.ceil(g.pieces / 64), 1, 1]; s.sum.dispatchSize = [1, 1, 1]; sifts.push(s.sift); sums.push(s.sum); g.sieved = on.length; g.setIndirect(s.args); on.push(g);
+      }
+      if (on.length) renderer.compute([...sifts, ...sums]);
+    },
+    done(depth, camera) {
+      for (const g of on) g.setIndirect(null);
+      if (!on.length || !depth?.image?.width) { fresh = 0; return; }
+      const w = Math.ceil(depth.image.width / CELL), h = Math.ceil(depth.image.height / CELL), e = camera.projectionMatrix.elements;
+      if (sized !== w + 'x' + h) { far.setSize(w, h); sized = w + 'x' + h; }
+      depthT.value = depth; size.value.set(depth.image.width / CELL, depth.image.height / CELL); lens.value.set(-e[10], -e[14]);
+      was.value.copy(now.value); eye1.copy(eye); way1.copy(way);
+      const t = renderer.getRenderTarget(), mr = renderer.getMRT(); renderer.setMRT(null); renderer.setRenderTarget(far); quad.render(renderer); renderer.setRenderTarget(t); renderer.setMRT(mr);
+      fresh = 1;
+    },
+    dispose() { far.dispose(); mat.dispose(); for (const s of slots) { s.sift.dispose(); s.sum.dispose(); } }
+  };
 }
 
 const FACE = 0.6;
@@ -415,7 +483,7 @@ export function whoLight(made, renderer, look = {}) {
     ch: uniform(new THREE.Vector2()), round: uniform(0), H: uniform(1, 'int'), on: uniform(0), keyM: uniform(new THREE.Matrix4()), keyD: uniform(0), keyTap: uniform(new THREE.Vector2()),
     key: uniform(look.key ?? 1), wide: uniform(look.soft ?? 0.3), amb: uniform(look.round ?? 1), shine: uniform(0.6), hair: uniform(0.2), many: uniform(3, 'int'), px: uniform(0.001).onRenderUpdate(({camera, renderer}) => 2 / camera.projectionMatrix.elements[5] / Math.max(1, renderer.getDrawingBufferSize(size2).y)), rim: uniform(1), hip: uniform(0.96), pore: uniform(1.5), root: uniform(new THREE.Vector3()), under: uniform(new THREE.Vector3()), thread: uniform(1), white: uniform(0.5), sss: uniform(1), pale: uniform(0), tone: uniform(1), metal: uniform(1), behind: uniform(1)};
   const vec = a => vec3(...a), rt = (w, h, format, depthBuffer) => new THREE.RenderTarget(w, h, {type: THREE.HalfFloatType, format, depthBuffer, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter});
-  const depth = rt(WIDE, WIDE, THREE.RedFormat, true), keyRT = K && rt(KEY, KEY, THREE.RedFormat, true), sums = [0, 1].map(() => rt(ROW, 2, THREE.RGBAFormat, false));
+  const depth = rt(WIDE, WIDE, THREE.RedFormat, true), [keyRT, keyBy] = K ? [false, true].map(d => rt(KEY, KEY, THREE.RedFormat, d)) : [], sums = [0, 1].map(() => rt(ROW, 2, THREE.RGBAFormat, false));
   const nothing = new THREE.DataTexture(new Float32Array(4), 1, 1, THREE.RGBAFormat, THREE.FloatType); nothing.needsUpdate = true;
   const posT = texture(nothing), norT = texture(nothing), flowT = texture(nothing), tieT = texture(nothing), dyeT = texture(nothing), sumT = texture(sums[0].texture), depthT = texture(depth.texture), keyT = K ? texture(keyRT.texture) : null;
   const uvOf = q => vec2(q.x.div(q.w).mul(0.5).add(0.5), float(0.5).sub(q.y.div(q.w).mul(0.5)));
@@ -482,6 +550,7 @@ export function whoLight(made, renderer, look = {}) {
   S.take = q => {
     for (const t of [posT, norT, flowT, tieT, dyeT]) if (t.value !== nothing) { t.value.dispose(); t.value = nothing; }
     got = q; S.some = q.points > 0; S.todo = S.some ? lamps.length : 0; S.done = 0; body.geometry = q.geo;
+    Z?.forget();
     if (!S.some) return;
     const data = (a, type = THREE.FloatType) => Object.assign(new THREE.DataTexture(a, ROW, q.H, THREE.RGBAFormat, type), {needsUpdate: true});
     posT.value = data(q.pos); norT.value = data(q.nor); flowT.value = data(q.flow); if (q.tie) { tieT.value = data(q.tie); dyeT.value = data(q.dye, THREE.UnsignedByteType); }
@@ -499,13 +568,17 @@ export function whoLight(made, renderer, look = {}) {
     if (K) sun.value.set(...to.key.sun);
     two(look).forEach((l, i) => { own[i]?.p.value.set(...l.p); own[i]?.c.value.set(...l.c); });
   };
+  const spare = () => {
+    depth.dispose(); sums[turn ^ 1].dispose();
+    if (norT.value !== nothing) { norT.value.dispose(); norT.value.needsUpdate = true; }
+  };
   S.step = (n, ask) => {
     if (S.done >= S.todo) return false;
     const sum = sums[turn ^ 1];
     draw(() => {
       renderer.autoClear = true;
       if (!S.done) {
-        if (K) { const {D} = aim(K, got.box, W.keyM.value, W.keyTap.value, 1); W.keyD.value = D; renderer.setClearColor(FAR, 1); renderer.setRenderTarget(keyRT); renderer.render(keyWorld, cam); }
+        if (K) { const {D} = aim(K, got.box, W.keyM.value, W.keyTap.value, 1); W.keyD.value = D; renderer.setClearColor(FAR, 1); renderer.setRenderTarget(keyBy); renderer.render(keyWorld, cam); renderer.initRenderTarget(keyRT); renderer.copyTextureToTexture(keyBy.texture, keyRT.texture); keyBy.dispose(); }
         renderer.setClearColor(NIL, 0); renderer.setRenderTarget(sum); renderer.clear();
       }
       for (let i = 0; i < (ask ? 1 : n) && S.done < S.todo; i++, S.done++) {
@@ -516,7 +589,7 @@ export function whoLight(made, renderer, look = {}) {
       }
     });
     if (ask) { S.done = 0; return true; }
-    if (S.done >= S.todo) { turn ^= 1; sumT.value = sum.texture; W.on.value = 1; return false; }
+    if (S.done >= S.todo) { turn ^= 1; sumT.value = sum.texture; W.on.value = 1; spare(); return false; }
     return true;
   };
 
@@ -555,6 +628,7 @@ export function whoLight(made, renderer, look = {}) {
     return TRT.add(TT).add(R).mul(Math.PI);
   };
 
+  const Z = sieve(renderer, U, posT);
   const coats = new WeakMap(), sheers = new WeakMap(), HD = m => (m.normalMap ? m.normalScale || new THREE.Vector2(1, 1) : null);
   function coat(m, o) {
     if (!m) return m;
@@ -564,7 +638,8 @@ export function whoLight(made, renderer, look = {}) {
     q.name = m.name; q.userData.vvWho = kind;
     for (const k of ['transparent', 'depthWrite', 'depthTest', 'polygonOffset', 'polygonOffsetFactor', 'polygonOffsetUnits', 'visible']) if (k in m) q[k] = m[k];
     const base = uniform(0, 'int').onObjectUpdate(({object}) => object?.userData.vvAt || 0), vi = int(vertexIndex), pieces = uniform(1, 'int').onObjectUpdate(({object}) => object?.geometry.pieces || 1);
-    const nth = int(instanceIndex).mul(SHEAF).add(vi.div(4)), child = nth.div(pieces), id = hair ? base.add(nth.mod(pieces).mul(2)).add(vi.div(2).mod(2)) : base.add(vi), xy = i => ivec2(i.mod(ROW), i.div(ROW));
+    const nth = int(instanceIndex).mul(SHEAF).add(vi.div(4)), sifted = hair && Z, there = sifted ? int(Z.many.element(uint(max(Z.slot, 0)))) : null, of = sifted ? select(Z.slot.greaterThanEqual(0), max(there, int(1)), pieces) : pieces, child = nth.div(of), one = nth.mod(of);
+    const piece = sifted ? select(Z.slot.greaterThanEqual(0), int(Z.seen.element(uint(base.div(2).add(one)))), one) : one, id = hair ? base.add(piece.mul(2)).add(vi.div(2).mod(2)) : base.add(vi), xy = i => ivec2(i.mod(ROW), i.div(ROW));
     const e0 = varying(sumT.load(xy(id))), e1 = varying(sumT.load(xy(id).add(ivec2(0, W.H)))), P0 = varying(U.inv.mul(vec4(positionWorld, 1)).xyz);
     let T0, N1, rnd, dye;
     const even = skin ? varying(flowT.load(xy(id))) : null;
@@ -578,7 +653,7 @@ export function whoLight(made, renderer, look = {}) {
         P.addAssign(off.mul(how.x).mul(wild.add(near.mul(-0.45).add(0.75)).add(t.mul(0.5))).add(vec3(sin(t.mul(17).add(h.x.mul(40))), 0, cos(t.mul(21).add(h.y.mul(40)))).mul(how.x.mul(0.3)).mul(t)));
         const V = eye.sub(P).toVar(), end = mix(0.68, 0.98, h.z), w = tie.z.mul(how.y).mul(mix(1.7, 1, saturate(how.w.sub(1).mul(0.5)))).mul(smoothstep(end, end.sub(0.4), t)).mul(near.mul(-0.5).add(1)).toVar();
         if (fine) cover.assign(saturate(w.div(max(length(V).mul(W.px).mul(least.x), 1e-6))));
-        w.assign(max(w, length(V).mul(W.px).mul(least.x)).mul(step(1e-7, w)).mul(step(float(nth), least.y.sub(0.5))));
+        w.assign(max(w, length(V).mul(W.px).mul(least.x)).mul(step(1e-7, w)).mul(step(float(nth), (sifted ? select(Z.slot.greaterThanEqual(0), float(Z.many.element(uint(max(Z.slot, 0)).add(SLOTS))), least.y) : least.y).sub(0.5))));
         P.addAssign(normalize(cross(flow, V)).mul(float(vi.mod(2)).sub(0.5)).mul(w));
         const p = modelWorldMatrixInverse.mul(U.fwd.mul(vec4(P, 1))).xyz.toVar();
         positionPrevious.assign(p); return p;
@@ -714,6 +789,9 @@ export function whoLight(made, renderer, look = {}) {
     const high = renderer.getDrawingBufferSize(size2).y * camera.projectionMatrix.elements[5] / 2;
     for (const o of hairs) if (o.geometry.pieces) lie(o.geometry, n, high / Math.max(0.1, eye0.copy(o.geometry.boundingSphere.center).applyMatrix4(o.matrixWorld).distanceTo(camera.position) - o.geometry.boundingSphere.radius * 0.6));
   };
+  S.sift = camera => Z?.run([...hairs].filter(o => o.userData.vvGeo && o.geometry.pieces), camera, g => g.last / g.pieces, W.many.value > 5);
+  S.sifted = (depth, camera) => Z?.done(depth, camera);
+  S.forget = () => Z?.forget();
   Object.assign(S, {W, U, sums, keyRT, depth});
   return S;
 }
